@@ -28,6 +28,7 @@
 shared 状态机与校验测试：5/5 通过
 server 接口、权限、事务、库存、备份、图片、统计与目录规则测试：16/16 通过
 Android Lint：app、merchant、android-common 全部通过
+Paparazzi Compose 渲染：客户端首页、商户工作台 2/2 通过
 APK：app-debug.apk 与 merchant-debug.apk 构建成功
 客户端：com.jinghe.rice.customer，minSdk 26，仅 INTERNET/VIBRATE
 商户端：com.jinghe.rice.merchant，minSdk 26，仅 INTERNET/VIBRATE
@@ -35,4 +36,4 @@ APK：app-debug.apk 与 merchant-debug.apk 构建成功
 真实备份：ZIP 生成、隔离解压、恢复服务在 8081 健康启动通过
 ```
 
-当前机器没有 Android AVD 或连接真机，因此设备界面、触摸和无障碍体验仍为待验收项。
+当前机器只能做 JVM Compose 渲染，未能启动 Android 模拟器，也没有连接真机，因此设备界面、触摸、声音振动和无障碍体验仍为待验收项。

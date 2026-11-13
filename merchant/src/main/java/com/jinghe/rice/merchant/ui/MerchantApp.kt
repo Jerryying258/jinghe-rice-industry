@@ -787,6 +787,44 @@ private fun DashboardScreen(
 }
 
 @Composable
+internal fun MerchantDashboardScreenshot() {
+    val order = OrderDto(
+        id = "order-preview",
+        orderNo = "JH202611131530A001",
+        customerName = "陈女士",
+        status = OrderStatus.PENDING_ACCEPT,
+        itemsSubtotalCents = 14180,
+        deliveryFeeCents = 500,
+        totalCents = 14680,
+        recipient = "陈女士",
+        phone = "138****8000",
+        address = "杭州市西湖区",
+        expectedDeliveryTime = "明天下午前",
+        items = listOf(
+            com.jinghe.rice.shared.model.OrderItemDto("东北珍珠香米", "珍珠香米", 5.0, 4990, 1, 4990),
+            com.jinghe.rice.shared.model.OrderItemDto("东北珍珠香米", "珍珠香米", 10.0, 9490, 1, 9490),
+        ),
+        createdAt = Instant.now().toString(),
+    )
+    DashboardScreen(
+        orders = listOf(order),
+        products = emptyList(),
+        stats = com.jinghe.rice.shared.model.StatisticsDto(
+            from = Instant.now().toString(),
+            to = Instant.now().toString(),
+            completedOrderCount = 8,
+            productSalesCents = 69800,
+            refundCents = 1000,
+        ),
+        range = "TODAY",
+        onRange = {},
+        onOrder = {},
+        onGoOrders = {},
+        onGoProducts = {},
+    )
+}
+
+@Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.height(96.dp),

@@ -31,3 +31,21 @@
 - 我的：门店起送额与配送费、收款码、备份状态和账号安全。
 
 所有危险操作使用明确的二次确认；主状态始终有中文文本，不只用颜色表达。
+
+## 渲染检查
+
+以下截图由 Paparazzi 在 Pixel 5 参数下直接渲染 Compose，不依赖模拟器。脚本：
+
+```powershell
+.\gradlew.bat :app:recordPaparazziDebug :merchant:recordPaparazziDebug
+```
+
+客户端首页（含在售与售罄商品）：
+
+![客户端首页](images/customer-home.png)
+
+商户工作台：
+
+![商户工作台](images/merchant-dashboard.png)
+
+渲染检查确认商品状态、指标卡、金额和订单摘要没有重叠或截断。真机仍需检查字体缩放、触摸热区、振动和声音。
