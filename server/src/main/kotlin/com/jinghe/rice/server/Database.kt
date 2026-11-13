@@ -30,6 +30,7 @@ class Database(private val config: AppConfig) {
                 statement.execute("PRAGMA synchronous = NORMAL")
                 SCHEMA.forEach(statement::executeUpdate)
             }
+            migrate(connection)
             if (config.seedDemoData) {
                 seedDemoData(connection)
             }
@@ -335,6 +336,52 @@ class Database(private val config: AppConfig) {
         val stock: Int,
     )
 
+    private fun migrate(connection: Connection) {
+        addColumnIfMissing(
+            connection,
+            table = "merchant_user",
+            column = "night_start_hour",
+            definition = "INTEGER NOT NULL DEFAULT 22",
+        )
+        addColumnIfMissing(
+            connection,
+            table = "merchant_user",
+            column = "night_end_hour",
+            definition = "INTEGER NOT NULL DEFAULT 6",
+        )
+        addColumnIfMissing(
+            connection,
+            table = "refund_record",
+            column = "operator_id",
+            definition = "TEXT REFERENCES merchant_user(id)",
+        )
+    }
+
+    private fun addColumnIfMissing(
+        connection: Connection,
+        table: String,
+        column: String,
+        definition: String,
+    ) {
+        val exists = connection.createStatement().use { statement ->
+            statement.executeQuery("PRAGMA table_info($table)").use { rows ->
+                var found = false
+                while (rows.next()) {
+                    if (rows.getString("name") == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+        }
+        if (!exists) {
+            connection.createStatement().use {
+                it.executeUpdate("ALTER TABLE $table ADD COLUMN $column $definition")
+            }
+        }
+    }
+
     companion object {
         private val SCHEMA = listOf(
             """
@@ -345,6 +392,8 @@ class Database(private val config: AppConfig) {
                 payment_qr_path TEXT,
                 minimum_order_cents INTEGER NOT NULL DEFAULT 5000,
                 delivery_fee_cents INTEGER NOT NULL DEFAULT 500,
+                night_start_hour INTEGER NOT NULL DEFAULT 22,
+                night_end_hour INTEGER NOT NULL DEFAULT 6,
                 created_at TEXT NOT NULL
             )
             """.trimIndent(),
@@ -476,6 +525,7 @@ class Database(private val config: AppConfig) {
                 order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
                 amount_cents INTEGER NOT NULL,
                 reason TEXT NOT NULL,
+                operator_id TEXT REFERENCES merchant_user(id),
                 created_at TEXT NOT NULL
             )
             """.trimIndent(),

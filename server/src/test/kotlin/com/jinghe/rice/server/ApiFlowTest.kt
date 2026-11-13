@@ -53,7 +53,7 @@ class ApiFlowTest {
     }
 
     @Test
-    fun `complete payment refund and statistics flow`() = withTestServer { client, _ ->
+    fun `complete payment refund and statistics flow`() = withTestServer { client, database ->
         val merchant = createMerchant(client)
         val customer = loginCustomer(client)
         val product = products(client, customer).first { it.skus.size >= 2 }
@@ -107,6 +107,17 @@ class ApiFlowTest {
         assertEquals(OrderStatus.COMPLETED, refunded.status)
         assertTrue(refunded.refunded)
         assertEquals(100, refunded.refund?.amountCents)
+        database.connection().use { connection ->
+            connection.prepareStatement(
+                "SELECT operator_id FROM refund_record WHERE order_id = ?",
+            ).use {
+                it.setString(1, created.id)
+                it.executeQuery().use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals(merchant.merchant?.id, rs.getString(1))
+                }
+            }
+        }
         val stockAfterRefund = products(client, merchant)
             .first { it.id == product.id }.skus.associate { it.id to it.stock }
         assertEquals(stockAfterAccept, stockAfterRefund)

@@ -316,8 +316,14 @@ fun Application.configureRoutes(
                     call.respond(orders.confirmPayment(call.pathId()))
                 }
                 post("/orders/{id}/refund") {
-                    call.requireRole(database, UserRole.MERCHANT)
-                    call.respond(orders.refund(call.pathId(), call.receive<RefundRequest>()))
+                    val user = call.requireRole(database, UserRole.MERCHANT)
+                    call.respond(
+                        orders.refund(
+                            call.pathId(),
+                            call.receive<RefundRequest>(),
+                            operatorId = user.subjectId,
+                        ),
+                    )
                 }
                 get("/statistics") {
                     call.requireRole(database, UserRole.MERCHANT)

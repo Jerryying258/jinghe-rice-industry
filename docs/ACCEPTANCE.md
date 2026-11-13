@@ -26,7 +26,7 @@
 
 ```text
 shared 状态机与校验测试：5/5 通过
-server 接口、权限、认证、事务、库存、备份、图片、统计与目录规则测试：19/19 通过
+server 接口、权限、认证、迁移、事务、库存、备份、图片、统计与目录规则测试：20/20 通过
 Android Lint：app、merchant、android-common 全部通过
 Paparazzi Compose 渲染：客户端首页、商户工作台 2/2 通过
 APK：app-debug.apk 与 merchant-debug.apk 构建成功

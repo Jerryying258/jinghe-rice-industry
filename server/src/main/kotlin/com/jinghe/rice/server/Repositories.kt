@@ -320,7 +320,11 @@ class CatalogRepository(private val database: Database) {
 
     fun storeConfig(): StoreConfigDto = database.connection().use { connection ->
         connection.prepareStatement(
-            "SELECT minimum_order_cents, delivery_fee_cents, payment_qr_path FROM merchant_user LIMIT 1",
+            """
+            SELECT minimum_order_cents, delivery_fee_cents, payment_qr_path,
+                night_start_hour, night_end_hour
+            FROM merchant_user LIMIT 1
+            """.trimIndent(),
         ).use {
             it.executeQuery().use { rs ->
                 if (!rs.next()) StoreConfigDto(5000, 500, null)
@@ -328,6 +332,8 @@ class CatalogRepository(private val database: Database) {
                     rs.getLong("minimum_order_cents"),
                     rs.getLong("delivery_fee_cents"),
                     rs.getString("payment_qr_path")?.let { path -> "/media/$path" },
+                    rs.getInt("night_start_hour"),
+                    rs.getInt("night_end_hour"),
                 )
             }
         }

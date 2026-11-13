@@ -286,6 +286,8 @@ data class StoreConfigDto(
     val minimumOrderCents: Long,
     val deliveryFeeCents: Long,
     val paymentQrUrl: String? = null,
+    val nightSilentStartHour: Int = 22,
+    val nightSilentEndHour: Int = 6,
 )
 
 @Serializable

@@ -478,7 +478,7 @@ class OrderRepository(private val database: Database) {
         loadOrderTx(connection, id)
     }
 
-    fun refund(id: String, request: RefundRequest): OrderDto = database.transaction { connection ->
+    fun refund(id: String, request: RefundRequest, operatorId: String): OrderDto = database.transaction { connection ->
         val order = orderRow(connection, id, null)
         if (!OrderStateMachine.canRefund(order.status, order.refunded)) {
             throw invalidState("只有未退款的已完成订单可以退款")
@@ -489,15 +489,16 @@ class OrderRepository(private val database: Database) {
         if (request.reason.isBlank()) throw BusinessException("REASON_REQUIRED", "请填写退款原因")
         connection.prepareStatement(
             """
-            INSERT INTO refund_record(id, order_id, amount_cents, reason, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO refund_record(id, order_id, amount_cents, reason, operator_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             """.trimIndent(),
         ).use {
             it.setString(1, UUID.randomUUID().toString())
             it.setString(2, id)
             it.setLong(3, request.amountCents)
             it.setString(4, request.reason.trim())
-            it.setString(5, nowIso())
+            it.setString(5, operatorId)
+            it.setString(6, nowIso())
             it.executeUpdate()
         }
         connection.prepareStatement(
