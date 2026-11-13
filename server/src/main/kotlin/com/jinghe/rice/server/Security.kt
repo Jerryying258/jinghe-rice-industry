@@ -4,8 +4,6 @@ import com.jinghe.rice.shared.model.UserRole
 import org.mindrot.jbcrypt.BCrypt
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 import java.util.Base64
 
 data class SessionUser(
@@ -36,8 +34,6 @@ object SessionTokens {
             .digest(token.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-    fun expiresAt(role: UserRole): String {
-        val days = if (role == UserRole.CUSTOMER) 365L else 30L
-        return Instant.now().plus(days, ChronoUnit.DAYS).toString()
-    }
+    // The baseline requires login persistence until explicit logout or account deletion.
+    fun expiresAt(): String = "9999-12-31T23:59:59Z"
 }

@@ -277,7 +277,7 @@ class OrderRepository(private val database: Database) {
 
     fun merchantOrders(status: OrderStatus?, abnormalOnly: Boolean): List<OrderDto> =
         database.connection().use { connection ->
-            refreshPaymentReminders(connection)
+            val reminderDueIds = refreshPaymentReminders(connection)
             val clauses = buildList {
                 if (status != null) add("status = ?")
                 if (abnormalOnly) add("abnormal = 1")
@@ -288,12 +288,12 @@ class OrderRepository(private val database: Database) {
             ).use { statement ->
                 if (status != null) statement.setString(1, status.name)
                 idsFrom(statement)
-            }.map { loadOrderTx(connection, it) }
+            }.map { loadOrderTx(connection, it, reminderDueIds = reminderDueIds) }
         }
 
     fun merchantOrder(id: String): OrderDto = database.connection().use { connection ->
-        refreshPaymentReminders(connection)
-        loadOrderTx(connection, id)
+        val reminderDueIds = refreshPaymentReminders(connection)
+        loadOrderTx(connection, id, reminderDueIds = reminderDueIds)
     }
 
     fun accept(id: String): OrderDto = database.transaction { connection ->
@@ -789,8 +789,8 @@ class OrderRepository(private val database: Database) {
         connection: Connection,
         id: String,
         expectedCustomerId: String? = null,
+        reminderDueIds: Set<String> = emptySet(),
     ): OrderDto {
-        refreshPaymentReminders(connection)
         val condition = if (expectedCustomerId == null) "" else "AND o.customer_id = ?"
         return connection.prepareStatement(
             """
@@ -862,10 +862,6 @@ class OrderRepository(private val database: Database) {
                     RefundDto(it, rs.getString("refund_reason"), rs.getString("refund_created_at"))
                 }
                 val declared = rs.getString("payment_declared_at")
-                val reminderDue = rs.getString("status") == "PENDING_CONFIRM" &&
-                    declared?.instantOrNull()?.let {
-                        it.isBefore(Instant.now().minus(24, ChronoUnit.HOURS))
-                    } == true
                 OrderDto(
                     id = id,
                     orderNo = rs.getString("order_no"),
@@ -890,14 +886,14 @@ class OrderRepository(private val database: Database) {
                     refunded = rs.boolean("refunded"),
                     refund = refund,
                     cancelRequest = cancelRequest,
-                    paymentReminderDue = reminderDue,
+                    paymentReminderDue = id in reminderDueIds,
                     events = events,
                 )
             }
         }
     }
 
-    private fun refreshPaymentReminders(connection: Connection) {
+    private fun refreshPaymentReminders(connection: Connection): Set<String> {
         val candidates = connection.prepareStatement(
             """
             SELECT order_id, declared_at, last_reminder_at, abnormal_at
@@ -919,10 +915,12 @@ class OrderRepository(private val database: Database) {
             }
         }
         val now = Instant.now()
+        val dueOrderIds = mutableSetOf<String>()
         candidates.forEach { row ->
             if (now.isAfter(row.declaredAt.plus(24, ChronoUnit.HOURS)) &&
                 (row.lastReminderAt == null || now.isAfter(row.lastReminderAt.plus(24, ChronoUnit.HOURS)))
             ) {
+                dueOrderIds += row.orderId
                 connection.prepareStatement(
                     "UPDATE payment_reminder SET last_reminder_at = ? WHERE order_id = ?",
                 ).use {
@@ -947,6 +945,7 @@ class OrderRepository(private val database: Database) {
                 }
             }
         }
+        return dueOrderIds
     }
 
     private fun addEvent(connection: Connection, orderId: String, type: String, description: String) {

@@ -618,7 +618,10 @@ private fun MerchantShell(
             onUpdated = { updated ->
                 selectedOrder = updated
                 orders = orders.map { if (it.id == updated.id) updated else it }
-                scope.launch { stats = runCatching { repository.statistics(range) }.getOrNull() }
+                scope.launch {
+                    stats = runCatching { repository.statistics(range) }.getOrNull()
+                    products = runCatching { repository.products() }.getOrElse { products }
+                }
             },
         )
     }

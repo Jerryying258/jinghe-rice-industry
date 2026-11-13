@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
 
 package com.jinghe.rice.customer.ui
 
@@ -21,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -448,6 +453,7 @@ private fun ShopperShell(
             runCatching {
                 refreshOrders()
                 if (selectedTab == CustomerTab.HOME) refreshCatalog()
+                if (selectedTab == CustomerTab.ORDERS) storeConfig = repository.storeConfig()
             }
         }
     }
@@ -539,6 +545,8 @@ private fun ShopperShell(
                                     selectedOrder = refreshed
                                     orders = orders.map { if (it.id == refreshed.id) refreshed else it }
                                 }
+                            runCatching { repository.storeConfig() }
+                                .onSuccess { storeConfig = it }
                         }
                     },
                 )
@@ -807,25 +815,44 @@ private fun ProductDetailDialog(
         ) {
             LazyColumn(contentPadding = PaddingValues(bottom = 22.dp)) {
                 item {
-                    Box {
-                        ProductThumbnail(
-                            product,
-                            Modifier.fillMaxWidth().height(220.dp).clip(
-                                RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                            ),
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            modifier = Modifier.padding(12.dp),
-                            color = Color.Black.copy(alpha = 0.42f),
-                            shape = CircleShape,
-                        ) {
-                            Icon(
-                                Icons.Default.ArrowBack,
-                                contentDescription = "关闭",
-                                tint = Color.White,
-                                modifier = Modifier.padding(8.dp),
+                    if (product.images.isEmpty()) {
+                        Box {
+                            ProductThumbnail(
+                                product,
+                                Modifier.fillMaxWidth().height(220.dp).clip(
+                                    RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                                ),
                             )
+                            CloseProductDetailButton(onDismiss)
+                        }
+                    } else {
+                        val pagerState = rememberPagerState(pageCount = { product.images.size })
+                        Box {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                            ) { page ->
+                                val image = product.images[page]
+                                AsyncImage(
+                                    model = absoluteMediaUrl(image.url),
+                                    contentDescription = "${product.name} 图片 ${page + 1}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                                color = Color.Black.copy(alpha = 0.48f),
+                                shape = RoundedCornerShape(100.dp),
+                            ) {
+                                Text(
+                                    "${pagerState.currentPage + 1} / ${product.images.size}",
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            CloseProductDetailButton(onDismiss)
                         }
                     }
                 }
@@ -875,6 +902,23 @@ private fun ProductDetailDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CloseProductDetailButton(onDismiss: () -> Unit) {
+    Surface(
+        onClick = onDismiss,
+        modifier = Modifier.padding(12.dp),
+        color = Color.Black.copy(alpha = 0.42f),
+        shape = CircleShape,
+    ) {
+        Icon(
+            Icons.Default.ArrowBack,
+            contentDescription = "关闭",
+            tint = Color.White,
+            modifier = Modifier.padding(8.dp),
+        )
     }
 }
 

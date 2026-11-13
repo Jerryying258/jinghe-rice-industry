@@ -105,6 +105,17 @@ class Database(private val config: AppConfig) {
         }
     }
 
+    fun revokeSessionsForSubject(subjectId: String) {
+        connection().use { connection ->
+            connection.prepareStatement(
+                "UPDATE session SET revoked = 1 WHERE subject_id = ?",
+            ).use {
+                it.setString(1, subjectId)
+                it.executeUpdate()
+            }
+        }
+    }
+
     fun upsertCustomer(name: String, phone: String): CustomerProfile = transaction { connection ->
         val existingId = connection.prepareStatement(
             "SELECT id FROM customer WHERE phone = ? LIMIT 1",
@@ -154,7 +165,7 @@ class Database(private val config: AppConfig) {
                 it.setString(2, role.name)
                 it.setString(3, subjectId)
                 it.setString(4, nowIso())
-                it.setString(5, SessionTokens.expiresAt(role))
+                it.setString(5, SessionTokens.expiresAt())
                 it.executeUpdate()
             }
         }

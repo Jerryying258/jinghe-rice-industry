@@ -44,6 +44,7 @@ fun main(args: Array<String>) {
         val merchant = database.findMerchantByUsername("boss")
             ?: error("商户账号尚未初始化")
         database.updateMerchantPassword(merchant.first.id, PasswordSecurity.hash(password))
+        database.revokeSessionsForSubject(merchant.first.id)
         println("商户密码已重置。")
         return
     }

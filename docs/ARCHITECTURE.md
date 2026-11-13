@@ -20,6 +20,7 @@ merchant     京禾米业商户端，applicationId=com.jinghe.rice.merchant
 - 每个客户订单有唯一 `client_order_id`，重复提交返回原订单。
 - 会话以不可预测随机令牌标识，数据库只保存令牌的 SHA-256 摘要。
 - 图片保存到受限数据目录，文件名采用随机 ID；备份包含数据库、商品图片和收款码。
+- 短信验证码通过 `SmsVerificationGateway` 预留接入点；第一版实现明确返回未启用。
 
 ## 3. 订单状态机
 

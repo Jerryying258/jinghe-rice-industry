@@ -325,12 +325,20 @@ class ApiFlowTest {
                 client.getText("/api/customer/orders/${stale.id}", customer.token),
             )
             assertEquals(OrderStatus.CANCELLED, staleAfter.status)
+            // Customer refreshes must not consume the merchant's reminder.
+            client.getText("/api/customer/orders/${paidOrder.id}", customer.token)
             val paidAfter = json.decodeFromString(
                 OrderDto.serializer(),
                 client.getText("/api/merchant/orders/${paidOrder.id}", merchant.token),
             )
             assertEquals(OrderStatus.PENDING_CONFIRM, paidAfter.status)
             assertTrue(paidAfter.abnormal)
+            assertTrue(paidAfter.paymentReminderDue)
+            val secondMerchantRefresh = json.decodeFromString(
+                OrderDto.serializer(),
+                client.getText("/api/merchant/orders/${paidOrder.id}", merchant.token),
+            )
+            assertEquals(false, secondMerchantRefresh.paymentReminderDue)
         }
 
     private fun withTestServer(
