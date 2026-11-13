@@ -439,6 +439,9 @@ private fun ShopperShell(
             refreshAddresses()
         }.onFailure {
             loadError = it.userMessage()
+            if ((it as? ApiException)?.statusCode == 401) {
+                onLoggedOut()
+            }
         }
         loading = false
     }
@@ -454,6 +457,10 @@ private fun ShopperShell(
                 refreshOrders()
                 if (selectedTab == CustomerTab.HOME) refreshCatalog()
                 if (selectedTab == CustomerTab.ORDERS) storeConfig = repository.storeConfig()
+            }.onFailure {
+                if ((it as? ApiException)?.statusCode == 401) {
+                    onLoggedOut()
+                }
             }
         }
     }
@@ -517,9 +524,10 @@ private fun ShopperShell(
                     storeConfig = storeConfig,
                     addresses = addresses,
                     onQuantityChanged = { entry, quantity ->
+                        val safeQuantity = quantity.coerceIn(0, 999)
                         updateCart(
                             cart.map {
-                                if (it.skuId == entry.skuId) it.copy(quantity = quantity) else it
+                                if (it.skuId == entry.skuId) it.copy(quantity = safeQuantity) else it
                             }.filter { it.quantity > 0 },
                         )
                     },
@@ -1059,6 +1067,7 @@ private fun CheckoutDialog(
     var saveAddress by rememberMutableStateOf(addresses.isEmpty())
     var busy by rememberMutableStateOf(false)
     var error by rememberMutableStateOf<String?>(null)
+    val checkoutId by rememberMutableStateOf(clientOrderId())
     val subtotal = entries.sumOf { it.priceCents * it.quantity }
 
     Dialog(
@@ -1193,7 +1202,7 @@ private fun CheckoutDialog(
                                     runCatching {
                                         createOrder(
                                             CreateOrderRequest(
-                                                clientOrderId = clientOrderId(),
+                                                clientOrderId = checkoutId,
                                                 items = entries.map {
                                                     CartLineRequest(it.skuId, it.quantity)
                                                 },

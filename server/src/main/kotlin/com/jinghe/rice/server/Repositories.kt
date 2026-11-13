@@ -31,6 +31,8 @@ class CatalogRepository(private val database: Database) {
     }
 
     fun createCategory(request: CategoryUpsertRequest): CategoryDto = database.transaction { connection ->
+        validateCategory(request)
+        ensureCategoryNameAvailable(connection, request.name.trim())
         val id = UUID.randomUUID().toString()
         connection.prepareStatement(
             "INSERT INTO category(id, name, sort_order, created_at) VALUES (?, ?, ?, ?)",
@@ -46,6 +48,8 @@ class CatalogRepository(private val database: Database) {
 
     fun updateCategory(id: String, request: CategoryUpsertRequest): CategoryDto =
         database.transaction { connection ->
+            validateCategory(request)
+            ensureCategoryNameAvailable(connection, request.name.trim(), excludingId = id)
             val changed = connection.prepareStatement(
                 "UPDATE category SET name = ?, sort_order = ? WHERE id = ?",
             ).use {
@@ -73,7 +77,8 @@ class CatalogRepository(private val database: Database) {
             SELECT s.*, c.name AS category_name
             FROM spu s LEFT JOIN category c ON c.id = s.category_id
             WHERE s.archived = 0 AND EXISTS(
-                SELECT 1 FROM sku k WHERE k.spu_id = s.id AND k.listing_state = 'ON_SALE'
+                SELECT 1 FROM sku k
+                WHERE k.spu_id = s.id AND k.listing_state = 'ON_SALE' AND k.stock > 0
             )
             ORDER BY s.created_at DESC
             """.trimIndent()
@@ -114,6 +119,7 @@ class CatalogRepository(private val database: Database) {
 
     fun createProduct(request: ProductUpsertRequest): ProductDto = database.transaction { connection ->
         validateProduct(request)
+        validateCategoryReference(connection, request.categoryId)
         val id = UUID.randomUUID().toString()
         connection.prepareStatement(
             """
@@ -140,6 +146,7 @@ class CatalogRepository(private val database: Database) {
 
     fun updateProduct(id: String, request: ProductUpsertRequest): ProductDto = database.transaction { connection ->
         validateProduct(request)
+        validateCategoryReference(connection, request.categoryId)
         val changed = connection.prepareStatement(
             """
             UPDATE spu SET name = ?, description = ?, origin = ?, shelf_life = ?,
@@ -323,8 +330,10 @@ class CatalogRepository(private val database: Database) {
     }
 
     fun updateStoreConfig(minimumOrderCents: Long, deliveryFeeCents: Long) {
-        if (minimumOrderCents < 0 || deliveryFeeCents < 0) {
-            throw BusinessException("INVALID_AMOUNT", "金额不能小于 0")
+        if (minimumOrderCents !in 0..MAX_STORE_AMOUNT_CENTS ||
+            deliveryFeeCents !in 0..MAX_STORE_AMOUNT_CENTS
+        ) {
+            throw BusinessException("INVALID_AMOUNT", "门店金额超出允许范围")
         }
         database.connection().use { connection ->
             connection.prepareStatement(
@@ -366,7 +375,7 @@ class CatalogRepository(private val database: Database) {
                 }
             }
         }
-        val condition = if (customerVisibleOnly) "AND listing_state = 'ON_SALE'" else ""
+        val condition = if (customerVisibleOnly) "AND listing_state = 'ON_SALE' AND stock > 0" else ""
         val skus = connection.prepareStatement(
             """
             SELECT * FROM sku WHERE spu_id = ? $condition
@@ -492,10 +501,55 @@ class CatalogRepository(private val database: Database) {
         }
     }
 
+    private fun validateCategory(request: CategoryUpsertRequest) {
+        if (request.name.trim().length !in 1..20) {
+            throw BusinessException("INVALID_CATEGORY", "分类名称应为 1 至 20 个字")
+        }
+    }
+
+    private fun validateCategoryReference(connection: Connection, categoryId: String?) {
+        if (categoryId == null) return
+        val exists = connection.prepareStatement(
+            "SELECT 1 FROM category WHERE id = ?",
+        ).use {
+            it.setString(1, categoryId)
+            it.executeQuery().use { rs -> rs.next() }
+        }
+        if (!exists) throw BusinessException("INVALID_CATEGORY", "分类不存在")
+    }
+
+    private fun ensureCategoryNameAvailable(
+        connection: Connection,
+        name: String,
+        excludingId: String? = null,
+    ) {
+        val sql = if (excludingId == null) {
+            "SELECT 1 FROM category WHERE name = ?"
+        } else {
+            "SELECT 1 FROM category WHERE name = ? AND id <> ?"
+        }
+        val exists = connection.prepareStatement(sql).use {
+            it.setString(1, name)
+            if (excludingId != null) it.setString(2, excludingId)
+            it.executeQuery().use { rs -> rs.next() }
+        }
+        if (exists) throw BusinessException("DUPLICATE_CATEGORY", "分类名称已存在")
+    }
+
     private fun validateSku(request: SkuUpsertRequest) {
-        if (request.variety.isBlank() || request.weightKg <= 0 || request.priceCents <= 0 || request.stock < 0) {
+        if (request.variety.isBlank() ||
+            request.weightKg !in 0.001..1000.0 ||
+            request.priceCents !in 1..MAX_SKU_PRICE_CENTS ||
+            request.stock !in 0..MAX_STOCK
+        ) {
             throw BusinessException("INVALID_SKU", "请检查规格、重量、价格和库存")
         }
+    }
+
+    private companion object {
+        const val MAX_SKU_PRICE_CENTS = 10_000_000L
+        const val MAX_STORE_AMOUNT_CENTS = 10_000_000L
+        const val MAX_STOCK = 1_000_000
     }
 }
 

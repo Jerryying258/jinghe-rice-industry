@@ -85,7 +85,6 @@ import com.jinghe.rice.common.ui.StatusPill
 import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.merchant.data.MerchantRepository
 import com.jinghe.rice.shared.model.CategoryDto
-import com.jinghe.rice.shared.model.ListingState
 import com.jinghe.rice.shared.model.OrderDto
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.ProductDto
@@ -491,7 +490,12 @@ private fun MerchantShell(
             orders = repository.orders()
             stats = repository.statistics(range)
             storeConfig = repository.storeConfig()
-        }.onFailure { error = it.userMessage() }
+        }.onFailure {
+            error = it.userMessage()
+            if ((it as? ApiException)?.statusCode == 401) {
+                onLoggedOut()
+            }
+        }
         loading = false
     }
 
@@ -517,7 +521,12 @@ private fun MerchantShell(
         while (true) {
             delay(60_000)
             runCatching { refreshOrders() }
-                .onFailure { snackbar.showSnackbar(it.userMessage()) }
+                .onFailure {
+                    snackbar.showSnackbar(it.userMessage())
+                    if ((it as? ApiException)?.statusCode == 401) {
+                        onLoggedOut()
+                    }
+                }
         }
     }
     LaunchedEffect(range) {
@@ -658,7 +667,7 @@ private fun DashboardScreen(
     val pendingAccept = orders.filter { it.status == OrderStatus.PENDING_ACCEPT }
     val paymentReminders = orders.filter { it.status == OrderStatus.PENDING_CONFIRM && it.paymentReminderDue }
     val soldOut = products.filter { product ->
-        product.skus.any { it.listingState == ListingState.SOLD_OUT && it.stock == 0 }
+        !product.archived && product.skus.any { it.stock == 0 }
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

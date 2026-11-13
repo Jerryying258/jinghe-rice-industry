@@ -11,6 +11,7 @@ import com.jinghe.rice.shared.model.CancelDecisionRequest
 import com.jinghe.rice.shared.model.CartLineRequest
 import com.jinghe.rice.shared.model.CreateOrderRequest
 import com.jinghe.rice.shared.model.MerchantSetupRequest
+import com.jinghe.rice.shared.model.ListingChangeRequest
 import com.jinghe.rice.shared.model.OrderDto
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.ProductDto
@@ -211,6 +212,65 @@ class ApiFlowTest {
             val afterMerchantCancel = products(client, merchant)
                 .first { it.id == product.id }.skus.first { it.id == firstSku.id }.stock
             assertEquals(before, afterMerchantCancel)
+        }
+
+    @Test
+    fun `existing order can be accepted after merchant manually hides product`() =
+        withTestServer { client, _ ->
+            val merchant = createMerchant(client)
+            val customer = loginCustomer(client)
+            val product = products(client, customer).first { it.skus.size >= 2 }
+            val firstSku = product.skus[0]
+            val secondSku = product.skus[1]
+            val before = firstSku.stock
+            val order = createOrder(
+                client,
+                customer,
+                orderRequest(firstSku.id to 1, secondSku.id to 1),
+            )
+            val hide = client.post("/api/merchant/products/${product.id}/off-shelf") {
+                header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        ListingChangeRequest.serializer(),
+                        ListingChangeRequest("暂停展示"),
+                    ),
+                )
+            }
+            assertEquals(HttpStatusCode.OK, hide.status)
+
+            val accepted = postOrder(client, "/api/merchant/orders/${order.id}/accept", merchant.token)
+            assertEquals(OrderStatus.PENDING_PAYMENT, accepted.status)
+            val managed = products(client, merchant)
+                .first { it.id == product.id }.skus.first { it.id == firstSku.id }
+            assertEquals(before - 1, managed.stock)
+            assertEquals(com.jinghe.rice.shared.model.ListingState.MANUAL_OFF, managed.listingState)
+
+            client.post("/api/customer/orders/${order.id}/cancel-request") {
+                header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        CancelByCustomerRequest.serializer(),
+                        CancelByCustomerRequest("不再需要"),
+                    ),
+                )
+            }
+            client.post("/api/merchant/orders/${order.id}/cancel-decision") {
+                header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        CancelDecisionRequest.serializer(),
+                        CancelDecisionRequest(true, "同意"),
+                    ),
+                )
+            }
+            val released = products(client, merchant)
+                .first { it.id == product.id }.skus.first { it.id == firstSku.id }
+            assertEquals(before, released.stock)
+            assertEquals(com.jinghe.rice.shared.model.ListingState.MANUAL_OFF, released.listingState)
         }
 
     @Test

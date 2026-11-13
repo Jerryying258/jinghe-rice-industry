@@ -39,6 +39,7 @@ class SessionStore(context: Context, fileName: String = "jinghe_session") {
         token = null
         role = null
         displayName = ""
+        preferences.edit { remove("cart") }
     }
 
     fun saveCart(raw: String) {

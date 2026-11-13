@@ -41,8 +41,8 @@ class OrderRepository(private val database: Database) {
 
         val grouped = request.items.groupBy { it.skuId }
             .mapValues { (_, lines) -> lines.sumOf { it.quantity } }
-        if (grouped.isEmpty() || grouped.values.any { it <= 0 }) {
-            throw BusinessException("EMPTY_CART", "购物车不能为空")
+        if (grouped.isEmpty() || grouped.values.any { it !in 1..999 }) {
+            throw BusinessException("INVALID_QUANTITY", "商品数量应在 1 至 999 之间")
         }
         if (grouped.size > 50) throw BusinessException("CART_LIMIT", "单次最多购买 50 个规格")
 
@@ -307,10 +307,18 @@ class OrderRepository(private val database: Database) {
                 """
                 UPDATE sku
                 SET stock = stock - ?,
-                    listing_state = CASE WHEN stock - ? <= 0 THEN 'SOLD_OUT' ELSE 'ON_SALE' END,
-                    off_shelf_reason = CASE WHEN stock - ? <= 0 THEN '售罄自动下架' ELSE off_shelf_reason END,
+                    listing_state = CASE
+                        WHEN listing_state = 'MANUAL_OFF' THEN 'MANUAL_OFF'
+                        WHEN stock - ? <= 0 THEN 'SOLD_OUT'
+                        ELSE 'ON_SALE'
+                    END,
+                    off_shelf_reason = CASE
+                        WHEN listing_state = 'MANUAL_OFF' THEN off_shelf_reason
+                        WHEN stock - ? <= 0 THEN '售罄自动下架'
+                        ELSE NULL
+                    END,
                     updated_at = ?
-                WHERE id = ? AND stock >= ? AND listing_state = 'ON_SALE'
+                WHERE id = ? AND stock >= ?
                 """.trimIndent(),
             ).use {
                 it.setInt(1, line.quantity)
