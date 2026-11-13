@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val releaseKeystorePath = System.getenv("JINGHE_KEYSTORE_PATH")
+val releaseKeystorePassword = System.getenv("JINGHE_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("JINGHE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("JINGHE_KEY_PASSWORD")
+
 android {
     namespace = "com.jinghe.rice.customer"
     compileSdk = 34
@@ -21,11 +26,28 @@ android {
         }
     }
 
+    signingConfigs {
+        if (
+            !releaseKeystorePath.isNullOrBlank() &&
+            !releaseKeystorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             manifestPlaceholders["usesCleartextTraffic"] = "false"
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             manifestPlaceholders["usesCleartextTraffic"] = "true"

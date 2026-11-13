@@ -40,7 +40,7 @@ APK 输出：
 - `app/build/outputs/apk/debug/app-debug.apk`
 - `merchant/build/outputs/apk/debug/merchant-debug.apk`
 
-调试 APK 仅用于本地联调。正式交付必须使用同一正式密钥重新签名，并确保密钥不在 Git 仓库内。
+调试 APK 仅用于本地联调。正式交付必须使用同一正式密钥重新签名，并确保密钥不在 Git 仓库内。生成与核验流程见 [docs/SIGNING.md](docs/SIGNING.md)。
 
 ## 本地数据与备份
 
