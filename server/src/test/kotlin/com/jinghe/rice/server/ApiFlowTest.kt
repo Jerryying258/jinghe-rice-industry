@@ -11,6 +11,7 @@ import com.jinghe.rice.shared.model.CancelDecisionRequest
 import com.jinghe.rice.shared.model.CartLineRequest
 import com.jinghe.rice.shared.model.ChangePasswordRequest
 import com.jinghe.rice.shared.model.CreateOrderRequest
+import com.jinghe.rice.shared.model.CustomerLoginRequest
 import com.jinghe.rice.shared.model.ListingChangeRequest
 import com.jinghe.rice.shared.model.MerchantLoginRequest
 import com.jinghe.rice.shared.model.MerchantSetupRequest
@@ -528,6 +529,28 @@ class ApiFlowTest {
     }
 
     @Test
+    fun `customers cannot read another customer order`() = withTestServer { client, _ ->
+        createMerchant(client)
+        val firstCustomer = loginCustomer(client)
+        val secondCustomer = loginCustomer(client, "另一位客户", "13900139000")
+        val product = products(client, firstCustomer).first { it.skus.size >= 2 }
+        val order = createOrder(
+            client,
+            firstCustomer,
+            orderRequest(product.skus[0].id to 1, product.skus[1].id to 1),
+        )
+        val forbidden = client.get("/api/customer/orders/${order.id}") {
+            header(HttpHeaders.Authorization, "Bearer ${secondCustomer.token}")
+        }
+        assertEquals(HttpStatusCode.NotFound, forbidden.status)
+        val secondOrders = json.decodeFromString(
+            ListSerializer(OrderDto.serializer()),
+            client.getText("/api/customer/orders", secondCustomer.token),
+        )
+        assertTrue(secondOrders.isEmpty())
+    }
+
+    @Test
     fun `scheduled rules cancel stale orders and mark payment abnormal`() =
         withTestServer { client, database ->
             val merchant = createMerchant(client)
@@ -636,11 +659,18 @@ class ApiFlowTest {
         return json.decodeFromString(AuthResponse.serializer(), response.bodyAsText())
     }
 
-    private suspend fun loginCustomer(client: HttpClient): AuthResponse {
+    private suspend fun loginCustomer(
+        client: HttpClient,
+        name: String = "测试客户",
+        phone: String = "13800138000",
+    ): AuthResponse {
         val response = client.post("/api/auth/customer") {
             contentType(ContentType.Application.Json)
             setBody(
-                """{"name":"测试客户","phone":"13800138000"}""",
+                json.encodeToString(
+                    CustomerLoginRequest.serializer(),
+                    CustomerLoginRequest(name, phone),
+                ),
             )
         }
         assertEquals(HttpStatusCode.OK, response.status)
