@@ -25,8 +25,8 @@
 ## 2026-11-13 本地验证证据
 
 ```text
-shared 状态机测试：3/3 通过
-server 接口、事务、库存、备份、图片、统计与目录规则测试：14/14 通过
+shared 状态机与校验测试：5/5 通过
+server 接口、权限、事务、库存、备份、图片、统计与目录规则测试：16/16 通过
 Android Lint：app、merchant、android-common 全部通过
 APK：app-debug.apk 与 merchant-debug.apk 构建成功
 客户端：com.jinghe.rice.customer，minSdk 26，仅 INTERNET/VIBRATE

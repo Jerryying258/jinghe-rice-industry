@@ -20,6 +20,7 @@ class CatalogRulesTest {
             val created = catalog.createProduct(productRequest(stock = 5))
             val sku = created.skus.single()
             catalog.setListing(created.id, false, "主动隐藏")
+            assertTrue(catalog.products(customerVisibleOnly = true).none { it.id == created.id })
 
             val restocked = catalog.updateProduct(
                 created.id,
@@ -41,6 +42,7 @@ class CatalogRulesTest {
                 ),
             )
             assertEquals(ListingState.SOLD_OUT, soldOut.skus.single().listingState)
+            assertTrue(catalog.products(customerVisibleOnly = true).any { it.id == created.id })
 
             val availableAgain = catalog.updateProduct(
                 created.id,

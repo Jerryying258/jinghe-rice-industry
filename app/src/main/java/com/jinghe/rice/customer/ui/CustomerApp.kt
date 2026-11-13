@@ -110,6 +110,7 @@ import com.jinghe.rice.shared.model.AddressUpsertRequest
 import com.jinghe.rice.shared.model.CartLineRequest
 import com.jinghe.rice.shared.model.CategoryDto
 import com.jinghe.rice.shared.model.CreateOrderRequest
+import com.jinghe.rice.shared.model.ListingState
 import com.jinghe.rice.shared.model.OrderDto
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.ProductDto
@@ -456,7 +457,12 @@ private fun ShopperShell(
             runCatching {
                 refreshOrders()
                 if (selectedTab == CustomerTab.HOME) refreshCatalog()
-                if (selectedTab == CustomerTab.ORDERS) storeConfig = repository.storeConfig()
+                if (selectedTab == CustomerTab.ORDERS) {
+                    storeConfig = repository.storeConfig()
+                    selectedOrder?.let { current ->
+                        orders.firstOrNull { it.id == current.id }?.let { selectedOrder = it }
+                    }
+                }
             }.onFailure {
                 if ((it as? ApiException)?.statusCode == 401) {
                     onLoggedOut()
@@ -511,6 +517,7 @@ private fun ShopperShell(
                     message = loadError ?: "无法连接服务",
                     serviceUrl = session.apiBaseUrl,
                     onRetry = { scope.launch { refreshAll() } },
+                    onLogout = onLoggedOut,
                 )
                 selectedTab == CustomerTab.HOME -> HomeScreen(
                     categories = categories,
@@ -730,6 +737,7 @@ private fun HomeScreen(
 
 @Composable
 private fun ProductCard(product: ProductDto, onClick: () -> Unit) {
+    val canBuy = product.skus.any { it.listingState == ListingState.ON_SALE && it.stock > 0 }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -743,12 +751,18 @@ private fun ProductCard(product: ProductDto, onClick: () -> Unit) {
             ProductThumbnail(product, Modifier.size(width = 112.dp, height = 126.dp))
             Spacer(Modifier.width(15.dp))
             Column(Modifier.weight(1f).height(126.dp)) {
-                Text(
-                    product.categoryName,
-                    color = JingheColors.Harvest,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row {
+                    Text(
+                        product.categoryName,
+                        color = JingheColors.Harvest,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!canBuy) {
+                        Text("售罄", color = JingheColors.Alert, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Text(
                     product.name,
                     fontWeight = FontWeight.SemiBold,
@@ -810,7 +824,9 @@ private fun ProductDetailDialog(
     onDismiss: () -> Unit,
     onAdd: (SkuDto) -> Unit,
 ) {
-    val firstSku = product.skus.firstOrNull()
+    val firstSku = product.skus.firstOrNull {
+        it.listingState == ListingState.ON_SALE && it.stock > 0
+    } ?: product.skus.firstOrNull()
     var selectedSku by rememberMutableStateOf(firstSku)
     Dialog(
         onDismissRequest = onDismiss,
@@ -879,8 +895,10 @@ private fun ProductDetailDialog(
                         Spacer(Modifier.height(8.dp))
                         product.skus.forEach { sku ->
                             val selected = selectedSku?.id == sku.id
+                            val available = sku.listingState == ListingState.ON_SALE &&
+                                sku.stock > 0
                             Surface(
-                                onClick = { selectedSku = sku },
+                                onClick = { if (available) selectedSku = sku },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 shape = RoundedCornerShape(13.dp),
                                 color = if (selected) JingheColors.PaleGreen else Color.Transparent,
@@ -894,16 +912,34 @@ private fun ProductDetailDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(sku.variety, Modifier.weight(1f))
-                                    Text(Validation.formatWeight(sku.weightKg), color = JingheColors.Muted)
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(Validation.formatWeight(sku.weightKg), color = JingheColors.Muted)
+                                        Text(
+                                            if (available) "库存 ${sku.stock}" else "售罄",
+                                            color = if (available) JingheColors.RiceGreen else JingheColors.Alert,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
                                     Spacer(Modifier.width(14.dp))
-                                    PriceText(sku.priceCents)
+                                    Text(
+                                        Validation.formatMoney(sku.priceCents),
+                                        color = if (available) JingheColors.DeepGreen else JingheColors.Muted,
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                 }
                             }
                         }
                         Spacer(Modifier.height(18.dp))
                         JingheButton(
-                            text = "加入购物车",
-                            enabled = selectedSku != null,
+                            text = if (selectedSku?.let {
+                                    it.listingState == ListingState.ON_SALE &&
+                                        it.stock > 0
+                                } == true
+                            ) "加入购物车" else "暂时售罄",
+                            enabled = selectedSku?.let {
+                                it.listingState == ListingState.ON_SALE &&
+                                    it.stock > 0
+                            } == true,
                             onClick = { selectedSku?.let(onAdd) },
                         )
                     }
@@ -1871,7 +1907,12 @@ private fun LoadingScreen() {
 }
 
 @Composable
-private fun ConnectionErrorScreen(message: String, serviceUrl: String, onRetry: () -> Unit) {
+private fun ConnectionErrorScreen(
+    message: String,
+    serviceUrl: String,
+    onRetry: () -> Unit,
+    onLogout: () -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("暂时连不上店铺", style = MaterialTheme.typography.headlineMedium)
@@ -1881,6 +1922,8 @@ private fun ConnectionErrorScreen(message: String, serviceUrl: String, onRetry: 
             Text("当前服务：$serviceUrl", color = JingheColors.Muted, fontSize = 11.sp)
             Spacer(Modifier.height(18.dp))
             JingheButton("重新连接", onRetry, modifier = Modifier.fillMaxWidth(0.7f))
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onLogout) { Text("返回登录并修改服务地址") }
         }
     }
 }

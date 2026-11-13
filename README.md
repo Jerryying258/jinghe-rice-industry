@@ -8,7 +8,7 @@
 - `shared`：REST DTO、金额校验和订单状态机
 - `android-common`：两 App 共享的网络、会话和视觉组件
 
-详细设计与契约见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/API.md](docs/API.md) 和 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)。
+详细设计与契约见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/API.md](docs/API.md) 和 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)。逐条基线覆盖情况见 [docs/TRACEABILITY.md](docs/TRACEABILITY.md)。
 
 ## 环境
 

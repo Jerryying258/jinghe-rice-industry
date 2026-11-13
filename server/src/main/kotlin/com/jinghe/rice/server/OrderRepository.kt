@@ -658,6 +658,9 @@ class OrderRepository(private val database: Database) {
         if (recipient.isBlank() || phone.isBlank() || address.isBlank() || expected.isBlank()) {
             throw BusinessException("INVALID_DELIVERY", "收货人、电话、地址和期望送达时间均为必填")
         }
+        if (!com.jinghe.rice.shared.model.Validation.phone(phone).valid) {
+            throw BusinessException("INVALID_DELIVERY", "联系电话应为 11 位手机号")
+        }
         if (recipient.length > 30 || address.length > 300 || expected.length > 100) {
             throw BusinessException("INVALID_DELIVERY", "配送信息过长")
         }

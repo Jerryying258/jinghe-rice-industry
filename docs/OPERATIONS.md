@@ -14,6 +14,15 @@ runtime-data/
 
 不要将 `runtime-data`、备份、签名密钥或含个人信息的数据库提交到 Git。
 
+服务环境变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8080` | HTTP 监听端口 |
+| `JINGHE_DATA_DIR` | `runtime-data` | 数据库、图片和备份目录 |
+| `JINGHE_SEED_DEMO` | `true` | 首次空库是否写入演示商品；正式环境设为 `false` |
+| `JINGHE_NEW_PASSWORD` | 无 | 仅供重置脚本短暂传入，不写入持久配置 |
+
 ## 首次部署
 
 1. 启动服务。

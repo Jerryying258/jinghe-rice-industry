@@ -15,13 +15,16 @@ import com.jinghe.rice.shared.model.ListingChangeRequest
 import com.jinghe.rice.shared.model.OrderDto
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.ProductDto
+import com.jinghe.rice.shared.model.ProductUpsertRequest
 import com.jinghe.rice.shared.model.RefundRequest
+import com.jinghe.rice.shared.model.SkuUpsertRequest
 import com.jinghe.rice.shared.model.StatisticsDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -274,6 +277,49 @@ class ApiFlowTest {
         }
 
     @Test
+    fun `order snapshots survive product edits and archive`() = withTestServer { client, _ ->
+        val merchant = createMerchant(client)
+        val customer = loginCustomer(client)
+        val product = products(client, customer).first { it.skus.size >= 2 }
+        val order = createOrder(
+            client,
+            customer,
+            orderRequest(product.skus[0].id to 1, product.skus[1].id to 1),
+        )
+        val originalName = order.items.first().spuName
+        val originalPrice = order.items.first().unitPriceCents
+        val updatedRequest = ProductUpsertRequest(
+            name = "改名后的商品",
+            description = "新描述",
+            origin = product.origin,
+            shelfLife = product.shelfLife,
+            storage = product.storage,
+            categoryId = product.categoryId,
+            skus = product.skus.map {
+                SkuUpsertRequest(it.id, it.variety, it.weightKg, it.priceCents + 100, it.stock)
+            },
+        )
+        val update = client.put("/api/merchant/products/${product.id}") {
+            header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(ProductUpsertRequest.serializer(), updatedRequest))
+        }
+        assertEquals(HttpStatusCode.OK, update.status)
+        val archive = client.delete("/api/merchant/products/${product.id}") {
+            header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+        }
+        assertEquals(HttpStatusCode.OK, archive.status)
+        assertTrue(products(client, customer).none { it.id == product.id })
+
+        val historical = json.decodeFromString(
+            OrderDto.serializer(),
+            client.getText("/api/customer/orders/${order.id}", customer.token),
+        )
+        assertEquals(originalName, historical.items.first().spuName)
+        assertEquals(originalPrice, historical.items.first().unitPriceCents)
+    }
+
+    @Test
     fun `accept rolls back every inventory line when one sku is insufficient`() =
         withTestServer { client, database ->
             val merchant = createMerchant(client)
@@ -385,6 +431,22 @@ class ApiFlowTest {
             setBody("{")
         }
         assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun `customer and merchant tokens cannot cross role boundaries`() = withTestServer { client, _ ->
+        val merchant = createMerchant(client)
+        val customer = loginCustomer(client)
+        val anonymous = client.get("/api/customer/products")
+        assertEquals(HttpStatusCode.Unauthorized, anonymous.status)
+        val customerOnMerchant = client.get("/api/merchant/orders") {
+            header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, customerOnMerchant.status)
+        val merchantOnCustomer = client.get("/api/customer/orders") {
+            header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, merchantOnCustomer.status)
     }
 
     @Test

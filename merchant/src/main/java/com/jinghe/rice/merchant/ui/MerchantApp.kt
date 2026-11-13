@@ -520,7 +520,13 @@ private fun MerchantShell(
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
-            runCatching { refreshOrders() }
+            runCatching {
+                refreshOrders()
+                products = repository.products()
+                selectedOrder?.let { current ->
+                    orders.firstOrNull { it.id == current.id }?.let { selectedOrder = it }
+                }
+            }
                 .onFailure {
                     snackbar.showSnackbar(it.userMessage())
                     if ((it as? ApiException)?.statusCode == 401) {
@@ -572,7 +578,9 @@ private fun MerchantShell(
                 error != null && products.isEmpty() -> MerchantConnectionError(
                     error ?: "网络错误",
                     session.apiBaseUrl,
-                ) { scope.launch { loadAll() } }
+                    onRetry = { scope.launch { loadAll() } },
+                    onLogout = onLoggedOut,
+                )
                 tab == MerchantTab.DASHBOARD -> DashboardScreen(
                     orders = orders,
                     products = products,
@@ -890,7 +898,12 @@ private fun MerchantLoading(text: String) {
 }
 
 @Composable
-private fun MerchantConnectionError(message: String, serviceUrl: String, onRetry: () -> Unit) {
+private fun MerchantConnectionError(
+    message: String,
+    serviceUrl: String,
+    onRetry: () -> Unit,
+    onLogout: () -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("工作台暂时离线", style = MaterialTheme.typography.headlineMedium)
@@ -898,6 +911,10 @@ private fun MerchantConnectionError(message: String, serviceUrl: String, onRetry
             Text(serviceUrl, color = JingheColors.Muted, fontSize = 11.sp)
             Spacer(Modifier.height(18.dp))
             Button(onClick = onRetry) { Text("重新连接") }
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.OutlinedButton(onClick = onLogout) {
+                Text("返回登录并修改服务地址")
+            }
         }
     }
 }

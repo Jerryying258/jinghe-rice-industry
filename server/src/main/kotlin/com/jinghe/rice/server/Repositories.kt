@@ -78,7 +78,11 @@ class CatalogRepository(private val database: Database) {
             FROM spu s LEFT JOIN category c ON c.id = s.category_id
             WHERE s.archived = 0 AND EXISTS(
                 SELECT 1 FROM sku k
-                WHERE k.spu_id = s.id AND k.listing_state = 'ON_SALE' AND k.stock > 0
+                WHERE k.spu_id = s.id
+                    AND (
+                        (k.listing_state = 'ON_SALE' AND k.stock > 0)
+                        OR k.listing_state = 'SOLD_OUT'
+                    )
             )
             ORDER BY s.created_at DESC
             """.trimIndent()
@@ -375,7 +379,9 @@ class CatalogRepository(private val database: Database) {
                 }
             }
         }
-        val condition = if (customerVisibleOnly) "AND listing_state = 'ON_SALE' AND stock > 0" else ""
+        val condition = if (customerVisibleOnly) {
+            "AND (listing_state = 'SOLD_OUT' OR (listing_state = 'ON_SALE' AND stock > 0))"
+        } else ""
         val skus = connection.prepareStatement(
             """
             SELECT * FROM sku WHERE spu_id = ? $condition
@@ -657,6 +663,9 @@ class AddressRepository(private val database: Database) {
     private fun validateAddress(request: AddressUpsertRequest) {
         if (request.recipient.isBlank() || request.phone.isBlank() || request.detail.isBlank()) {
             throw BusinessException("INVALID_ADDRESS", "收货人、电话和详细地址不能为空")
+        }
+        if (!com.jinghe.rice.shared.model.Validation.phone(request.phone).valid) {
+            throw BusinessException("INVALID_ADDRESS", "联系电话应为 11 位手机号")
         }
     }
 }

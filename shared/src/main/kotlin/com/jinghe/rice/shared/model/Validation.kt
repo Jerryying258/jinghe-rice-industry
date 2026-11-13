@@ -11,7 +11,7 @@ object Validation {
     fun name(value: String): ValidationResult {
         val text = value.trim()
         return when {
-            text.length !in 2..20 -> ValidationResult(false, "姓名应为 2 至 20 个字")
+            text.length !in 1..30 -> ValidationResult(false, "姓名应为 1 至 30 个字")
             else -> ValidationResult(true)
         }
     }
