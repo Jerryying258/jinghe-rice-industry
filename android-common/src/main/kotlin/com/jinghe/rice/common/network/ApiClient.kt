@@ -75,7 +75,7 @@ class ApiClient(
             output.write(bytes)
             output.write("\r\n--$boundary--\r\n".toByteArray())
         }
-        readResponse(connection, Json)
+        readResponse(connection, wireJson)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -92,11 +92,11 @@ class ApiClient(
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.outputStream.use {
-                it.write(Json.encodeToString(bodySerializer, body as B).toByteArray(Charsets.UTF_8))
+                it.write(wireJson.encodeToString(bodySerializer, body as B).toByteArray(Charsets.UTF_8))
             }
         }
-        val payload = readResponse(connection, Json)
-        Json.decodeFromString(responseSerializer, payload)
+        val payload = readResponse(connection, wireJson)
+        wireJson.decodeFromString(responseSerializer, payload)
     }
 
     private fun open(path: String): HttpURLConnection {
@@ -125,6 +125,11 @@ class ApiClient(
     }
 
     companion object {
+        private val wireJson = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
         fun normalizeBaseUrl(value: String): String {
             val trimmed = value.trim().trimEnd('/')
             return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed
