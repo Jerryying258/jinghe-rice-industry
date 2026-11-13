@@ -94,6 +94,7 @@ import com.jinghe.rice.common.ui.JingheColors
 import com.jinghe.rice.common.ui.OnResumeEffect
 import com.jinghe.rice.common.ui.PriceText
 import com.jinghe.rice.common.ui.RiceFieldArtwork
+import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.common.ui.SectionTitle
 import com.jinghe.rice.common.ui.StatusPill
 import com.jinghe.rice.customer.data.CartEntry
@@ -135,9 +136,9 @@ fun CustomerApp() {
     val cartStore = remember { CartStore(session) }
     val snackbar = remember { SnackbarHostState() }
 
-    var privacyAccepted by mutableStateOf(session.privacyAccepted)
-    var token by mutableStateOf(session.token)
-    var apiBaseUrl by mutableStateOf(session.apiBaseUrl)
+    var privacyAccepted by rememberMutableStateOf(session.privacyAccepted)
+    var token by rememberMutableStateOf(session.token)
+    var apiBaseUrl by rememberMutableStateOf(session.apiBaseUrl)
 
     if (!privacyAccepted) {
         PrivacyScreen(
@@ -258,12 +259,12 @@ private fun CustomerLoginScreen(
     onLoggedIn: (com.jinghe.rice.shared.model.AuthResponse) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var name by mutableStateOf("")
-    var phone by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var message by mutableStateOf<String?>(null)
-    var settingsOpen by mutableStateOf(false)
-    var urlDraft by mutableStateOf(serviceUrl)
+    var name by rememberMutableStateOf("")
+    var phone by rememberMutableStateOf("")
+    var busy by rememberMutableStateOf(false)
+    var message by rememberMutableStateOf<String?>(null)
+    var settingsOpen by rememberMutableStateOf(false)
+    var urlDraft by rememberMutableStateOf(serviceUrl)
     val snackbarHost = remember { snackbar }
 
     Scaffold(
@@ -398,17 +399,17 @@ private fun ShopperShell(
     onLoggedOut: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var selectedTab by mutableStateOf(CustomerTab.HOME)
-    var categories by mutableStateOf<List<CategoryDto>>(emptyList())
-    var products by mutableStateOf<List<ProductDto>>(emptyList())
-    var orders by mutableStateOf<List<OrderDto>>(emptyList())
-    var addresses by mutableStateOf<List<AddressDto>>(emptyList())
-    var storeConfig by mutableStateOf<StoreConfigDto?>(null)
+    var selectedTab by rememberMutableStateOf(CustomerTab.HOME)
+    var categories by rememberMutableStateOf<List<CategoryDto>>(emptyList())
+    var products by rememberMutableStateOf<List<ProductDto>>(emptyList())
+    var orders by rememberMutableStateOf<List<OrderDto>>(emptyList())
+    var addresses by rememberMutableStateOf<List<AddressDto>>(emptyList())
+    var storeConfig by rememberMutableStateOf<StoreConfigDto?>(null)
     var cart = remember { mutableStateListOf<CartEntry>().apply { addAll(cartStore.load()) } }
-    var loading by mutableStateOf(true)
-    var loadError by mutableStateOf<String?>(null)
-    var selectedProduct by mutableStateOf<ProductDto?>(null)
-    var selectedOrder by mutableStateOf<OrderDto?>(null)
+    var loading by rememberMutableStateOf(true)
+    var loadError by rememberMutableStateOf<String?>(null)
+    var selectedProduct by rememberMutableStateOf<ProductDto?>(null)
+    var selectedOrder by rememberMutableStateOf<OrderDto?>(null)
 
     suspend fun refreshCatalog() {
         categories = repository.categories()
@@ -560,6 +561,16 @@ private fun ShopperShell(
                                 .onFailure { snackbar.showSnackbar(it.userMessage()) }
                         }
                     },
+                    onUpdateAddress = { address, request ->
+                        scope.launch {
+                            runCatching { repository.updateAddress(address.id, request) }
+                                .onSuccess {
+                                    refreshAddresses()
+                                    snackbar.showSnackbar("地址已更新")
+                                }
+                                .onFailure { snackbar.showSnackbar(it.userMessage()) }
+                        }
+                    },
                     onDeleteAddress = { address ->
                         scope.launch {
                             runCatching { repository.deleteAddress(address.id) }
@@ -638,7 +649,7 @@ private fun HomeScreen(
     onProductClick: (ProductDto) -> Unit,
     onRetry: () -> Unit,
 ) {
-    var categoryId by mutableStateOf<String?>(null)
+    var categoryId by rememberMutableStateOf<String?>(null)
     val visible = products.filter { categoryId == null || it.categoryId == categoryId }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -784,7 +795,7 @@ private fun ProductDetailDialog(
     onAdd: (SkuDto) -> Unit,
 ) {
     val firstSku = product.skus.firstOrNull()
-    var selectedSku by mutableStateOf(firstSku)
+    var selectedSku by rememberMutableStateOf(firstSku)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -879,7 +890,7 @@ private fun CartScreen(
     clientOrderId: () -> String,
     snackbar: SnackbarHostState,
 ) {
-    var checkoutOpen by mutableStateOf(false)
+    var checkoutOpen by rememberMutableStateOf(false)
     val subtotal = entries.sumOf { it.priceCents * it.quantity }
     Column(Modifier.fillMaxSize()) {
         SectionTitle(
@@ -997,13 +1008,13 @@ private fun CheckoutDialog(
 ) {
     val scope = rememberCoroutineScope()
     val defaultAddress = addresses.firstOrNull { it.isDefault } ?: addresses.firstOrNull()
-    var recipient by mutableStateOf(defaultAddress?.recipient.orEmpty())
-    var phone by mutableStateOf(defaultAddress?.phone.orEmpty())
-    var address by mutableStateOf(defaultAddress?.detail.orEmpty())
-    var expected by mutableStateOf("")
-    var saveAddress by mutableStateOf(addresses.isEmpty())
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
+    var recipient by rememberMutableStateOf(defaultAddress?.recipient.orEmpty())
+    var phone by rememberMutableStateOf(defaultAddress?.phone.orEmpty())
+    var address by rememberMutableStateOf(defaultAddress?.detail.orEmpty())
+    var expected by rememberMutableStateOf("")
+    var saveAddress by rememberMutableStateOf(addresses.isEmpty())
+    var busy by rememberMutableStateOf(false)
+    var error by rememberMutableStateOf<String?>(null)
     val subtotal = entries.sumOf { it.priceCents * it.quantity }
 
     Dialog(
@@ -1170,7 +1181,7 @@ private fun OrdersScreen(
     orders: List<OrderDto>,
     onOrderClick: (OrderDto) -> Unit,
 ) {
-    var filter by mutableStateOf("全部")
+    var filter by rememberMutableStateOf("全部")
     val visible = when (filter) {
         "进行中" -> orders.filter { it.status != OrderStatus.COMPLETED && it.status != OrderStatus.CANCELLED }
         "已结束" -> orders.filter { it.status == OrderStatus.COMPLETED || it.status == OrderStatus.CANCELLED }
@@ -1253,10 +1264,10 @@ private fun OrderDetailDialog(
     snackbar: SnackbarHostState,
 ) {
     val scope = rememberCoroutineScope()
-    var cancelOpen by mutableStateOf(false)
-    var cancelReason by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var editDeliveryOpen by mutableStateOf(false)
+    var cancelOpen by rememberMutableStateOf(false)
+    var cancelReason by rememberMutableStateOf("")
+    var busy by rememberMutableStateOf(false)
+    var editDeliveryOpen by rememberMutableStateOf(false)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1475,10 +1486,10 @@ private fun OrderDetailDialog(
     }
 
     if (editDeliveryOpen) {
-        var recipient by mutableStateOf(order.recipient)
-        var phone by mutableStateOf(order.phone)
-        var address by mutableStateOf(order.address)
-        var expected by mutableStateOf(order.expectedDeliveryTime)
+        var recipient by rememberMutableStateOf(order.recipient)
+        var phone by rememberMutableStateOf(order.phone)
+        var address by rememberMutableStateOf(order.address)
+        var expected by rememberMutableStateOf(order.expectedDeliveryTime)
         Dialog(onDismissRequest = { editDeliveryOpen = false }) {
             Surface(shape = RoundedCornerShape(22.dp), color = JingheColors.RicePaper) {
                 Column(Modifier.padding(20.dp)) {
@@ -1528,14 +1539,17 @@ private fun ProfileScreen(
     serviceUrl: String,
     onServiceUrlChanged: (String) -> Unit,
     onAddAddress: (AddressUpsertRequest) -> Unit,
+    onUpdateAddress: (AddressDto, AddressUpsertRequest) -> Unit,
     onDeleteAddress: (AddressDto) -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
-    var addAddressOpen by mutableStateOf(false)
-    var urlOpen by mutableStateOf(false)
-    var deleteOpen by mutableStateOf(false)
-    var urlDraft by mutableStateOf(serviceUrl)
+    var addAddressOpen by rememberMutableStateOf(false)
+    var editingAddress by rememberMutableStateOf<AddressDto?>(null)
+    var urlOpen by rememberMutableStateOf(false)
+    var privacyOpen by rememberMutableStateOf(false)
+    var deleteOpen by rememberMutableStateOf(false)
+    var urlDraft by rememberMutableStateOf(serviceUrl)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -1583,6 +1597,7 @@ private fun ProfileScreen(
                             )
                             Text(address.detail, color = JingheColors.Muted, fontSize = 12.sp)
                         }
+                        TextButton(onClick = { editingAddress = address }) { Text("修改") }
                         IconButton(onClick = { onDeleteAddress(address) }) {
                             Icon(Icons.Default.DeleteOutline, "删除地址", tint = JingheColors.Muted)
                         }
@@ -1592,7 +1607,7 @@ private fun ProfileScreen(
         }
         item {
             SettingRow("服务地址", serviceUrl, onClick = { urlOpen = true })
-            SettingRow("隐私与数据", "查看信息使用和匿名化规则", onClick = {})
+            SettingRow("隐私与数据", "查看信息使用和匿名化规则", onClick = { privacyOpen = true })
             SettingRow("退出登录", "账号记录会保留在服务端", onLogout, Icons.Default.ExitToApp)
         }
         item {
@@ -1612,11 +1627,22 @@ private fun ProfileScreen(
         }
     }
     if (addAddressOpen) {
-        AddAddressDialog(
+        AddressEditorDialog(
+            initial = null,
             onDismiss = { addAddressOpen = false },
             onSave = {
                 onAddAddress(it)
                 addAddressOpen = false
+            },
+        )
+    }
+    editingAddress?.let { address ->
+        AddressEditorDialog(
+            initial = address,
+            onDismiss = { editingAddress = null },
+            onSave = {
+                onUpdateAddress(address, it)
+                editingAddress = null
             },
         )
     }
@@ -1629,6 +1655,30 @@ private fun ProfileScreen(
                 onServiceUrlChanged(ApiClient.normalizeBaseUrl(urlDraft))
                 urlOpen = false
             },
+        )
+    }
+    if (privacyOpen) {
+        AlertDialog(
+            onDismissRequest = { privacyOpen = false },
+            title = { Text("隐私与数据") },
+            text = {
+                Column {
+                    Text("必要信息")
+                    Text(
+                        "姓名、手机号、配送地址与订单记录用于登录、联系、配送和交易查询。",
+                        color = JingheColors.Muted,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text("保存与注销")
+                    Text(
+                        "登录状态会保持到主动退出或注销。注销前必须没有未完成订单；注销后交易记录保留，个人信息匿名化。",
+                        color = JingheColors.Muted,
+                        fontSize = 12.sp,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { privacyOpen = false }) { Text("知道了") } },
         )
     }
     if (deleteOpen) {
@@ -1677,17 +1727,18 @@ private fun SettingRow(
 }
 
 @Composable
-private fun AddAddressDialog(
+private fun AddressEditorDialog(
+    initial: AddressDto?,
     onDismiss: () -> Unit,
     onSave: (AddressUpsertRequest) -> Unit,
 ) {
-    var recipient by mutableStateOf("")
-    var phone by mutableStateOf("")
-    var detail by mutableStateOf("")
-    var isDefault by mutableStateOf(false)
+    var recipient by rememberMutableStateOf(initial?.recipient.orEmpty())
+    var phone by rememberMutableStateOf(initial?.phone.orEmpty())
+    var detail by rememberMutableStateOf(initial?.detail.orEmpty())
+    var isDefault by rememberMutableStateOf(initial?.isDefault ?: false)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新增常用地址") },
+        title = { Text(if (initial == null) "新增常用地址" else "修改常用地址") },
         text = {
             Column {
                 OutlinedTextField(recipient, { recipient = it }, label = { Text("收货人") })

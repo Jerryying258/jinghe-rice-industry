@@ -45,6 +45,13 @@ class CustomerRepository(private val session: SessionStore) {
         AddressDto.serializer(),
     )
 
+    suspend fun updateAddress(id: String, request: AddressUpsertRequest): AddressDto = api.put(
+        "/api/customer/addresses/$id",
+        request,
+        AddressUpsertRequest.serializer(),
+        AddressDto.serializer(),
+    )
+
     suspend fun deleteAddress(id: String): ActionResponse =
         api.delete("/api/customer/addresses/$id", ActionResponse.serializer())
 

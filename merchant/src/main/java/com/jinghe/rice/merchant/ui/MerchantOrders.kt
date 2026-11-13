@@ -63,6 +63,7 @@ import com.jinghe.rice.common.ui.JingheColors
 import com.jinghe.rice.common.ui.PriceText
 import com.jinghe.rice.common.ui.SectionTitle
 import com.jinghe.rice.common.ui.StatusPill
+import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.merchant.data.MerchantRepository
 import com.jinghe.rice.shared.model.CancelRequestStatus
 import com.jinghe.rice.shared.model.OrderDto
@@ -80,7 +81,7 @@ fun MerchantOrdersScreen(
     onOrder: (OrderDto) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    var filter by mutableStateOf("全部")
+    var filter by rememberMutableStateOf("全部")
     val visible = when (filter) {
         "待接单" -> orders.filter { it.status == OrderStatus.PENDING_ACCEPT }
         "待支付" -> orders.filter { it.status == OrderStatus.PENDING_PAYMENT }
@@ -130,14 +131,14 @@ fun MerchantOrderDetail(
     onUpdated: (OrderDto) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var busy by mutableStateOf(false)
-    var action by mutableStateOf<String?>(null)
-    var rejectReason by mutableStateOf("")
-    var cancelNote by mutableStateOf("")
-    var refundAmount by mutableStateOf(
+    var busy by rememberMutableStateOf(false)
+    var action by rememberMutableStateOf<String?>(null)
+    var rejectReason by rememberMutableStateOf("")
+    var cancelNote by rememberMutableStateOf("")
+    var refundAmount by rememberMutableStateOf(
         BigDecimal.valueOf(order.actualPaidCents ?: order.totalCents, 2).stripTrailingZeros().toPlainString(),
     )
-    var refundReason by mutableStateOf("")
+    var refundReason by rememberMutableStateOf("")
 
     fun runAction(name: String, block: suspend () -> OrderDto) {
         scope.launch {

@@ -58,6 +58,7 @@ import com.jinghe.rice.common.ui.InfoRow
 import com.jinghe.rice.common.ui.JingheButton
 import com.jinghe.rice.common.ui.JingheColors
 import com.jinghe.rice.common.ui.SectionTitle
+import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.merchant.data.MerchantRepository
 import com.jinghe.rice.shared.model.BackupStatusDto
 import com.jinghe.rice.shared.model.StoreConfigDto
@@ -83,18 +84,18 @@ fun MerchantSettingsScreen(
     val session = remember { SessionStore(appContext, "jinghe_merchant_session") }
     val scope = rememberCoroutineScope()
     val host = remember { androidx.compose.material3.SnackbarHostState() }
-    var minimum by mutableStateOf(
+    var minimum by rememberMutableStateOf(
         BigDecimal.valueOf(storeConfig?.minimumOrderCents ?: 0, 2).stripTrailingZeros().toPlainString(),
     )
-    var fee by mutableStateOf(
+    var fee by rememberMutableStateOf(
         BigDecimal.valueOf(storeConfig?.deliveryFeeCents ?: 0, 2).stripTrailingZeros().toPlainString(),
     )
-    var configBusy by mutableStateOf(false)
-    var serviceOpen by mutableStateOf(false)
-    var serviceDraft by mutableStateOf(serviceUrl)
-    var passwordOpen by mutableStateOf(false)
-    var backup by mutableStateOf<BackupStatusDto?>(null)
-    var backupBusy by mutableStateOf(false)
+    var configBusy by rememberMutableStateOf(false)
+    var serviceOpen by rememberMutableStateOf(false)
+    var serviceDraft by rememberMutableStateOf(serviceUrl)
+    var passwordOpen by rememberMutableStateOf(false)
+    var backup by rememberMutableStateOf<BackupStatusDto?>(null)
+    var backupBusy by rememberMutableStateOf(false)
 
     fun show(message: String) {
         scope.launch { host.showSnackbar(message) }
@@ -351,11 +352,11 @@ private fun ChangePasswordDialog(
     show: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var current by mutableStateOf("")
-    var new by mutableStateOf("")
-    var confirm by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
+    var current by rememberMutableStateOf("")
+    var new by rememberMutableStateOf("")
+    var confirm by rememberMutableStateOf("")
+    var busy by rememberMutableStateOf(false)
+    var error by rememberMutableStateOf<String?>(null)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("修改登录密码") },

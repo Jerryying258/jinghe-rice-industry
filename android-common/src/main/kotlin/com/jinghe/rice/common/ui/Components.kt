@@ -22,8 +22,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,6 +43,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.sp
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.Validation
+
+@Composable
+fun <T> rememberMutableStateOf(initialValue: T): MutableState<T> =
+    remember { mutableStateOf(initialValue) }
 
 @Composable
 fun OnResumeEffect(onResume: () -> Unit) {

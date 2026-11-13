@@ -82,6 +82,7 @@ import com.jinghe.rice.common.ui.PriceText
 import com.jinghe.rice.common.ui.RiceFieldArtwork
 import com.jinghe.rice.common.ui.SectionTitle
 import com.jinghe.rice.common.ui.StatusPill
+import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.merchant.data.MerchantRepository
 import com.jinghe.rice.shared.model.CategoryDto
 import com.jinghe.rice.shared.model.ListingState
@@ -112,10 +113,10 @@ fun MerchantApp() {
     val repository = remember { MerchantRepository(session) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var privacyAccepted by mutableStateOf(session.privacyAccepted)
-    var token by mutableStateOf(session.token)
-    var configured by mutableStateOf<Boolean?>(null)
-    var serviceUrl by mutableStateOf(session.apiBaseUrl)
+    var privacyAccepted by rememberMutableStateOf(session.privacyAccepted)
+    var token by rememberMutableStateOf(session.token)
+    var configured by rememberMutableStateOf<Boolean?>(null)
+    var serviceUrl by rememberMutableStateOf(session.apiBaseUrl)
 
     LaunchedEffect(Unit) {
         if (privacyAccepted) {
@@ -234,12 +235,12 @@ private fun MerchantPasswordSetup(
     onReady: (com.jinghe.rice.shared.model.AuthResponse) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var password by mutableStateOf("")
-    var repeatPassword by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var serviceOpen by mutableStateOf(false)
-    var serviceDraft by mutableStateOf(serviceUrl)
+    var password by rememberMutableStateOf("")
+    var repeatPassword by rememberMutableStateOf("")
+    var busy by rememberMutableStateOf(false)
+    var error by rememberMutableStateOf<String?>(null)
+    var serviceOpen by rememberMutableStateOf(false)
+    var serviceDraft by rememberMutableStateOf(serviceUrl)
 
     MerchantAuthLayout(
         eyebrow = "首次部署",
@@ -317,11 +318,11 @@ private fun MerchantLoginScreen(
     onLoggedIn: (com.jinghe.rice.shared.model.AuthResponse) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var password by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var serviceOpen by mutableStateOf(false)
-    var serviceDraft by mutableStateOf(serviceUrl)
+    var password by rememberMutableStateOf("")
+    var busy by rememberMutableStateOf(false)
+    var error by rememberMutableStateOf<String?>(null)
+    var serviceOpen by rememberMutableStateOf(false)
+    var serviceDraft by rememberMutableStateOf(serviceUrl)
     MerchantAuthLayout(
         eyebrow = "商户端",
         title = "回到工作台",
@@ -467,18 +468,18 @@ private fun MerchantShell(
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var tab by mutableStateOf(MerchantTab.DASHBOARD)
-    var categories by mutableStateOf<List<CategoryDto>>(emptyList())
-    var products by mutableStateOf<List<ProductDto>>(emptyList())
-    var orders by mutableStateOf<List<OrderDto>>(emptyList())
-    var stats by mutableStateOf<StatisticsDto?>(null)
-    var storeConfig by mutableStateOf<StoreConfigDto?>(null)
-    var range by mutableStateOf("TODAY")
-    var loading by mutableStateOf(true)
-    var error by mutableStateOf<String?>(null)
-    var selectedOrder by mutableStateOf<OrderDto?>(null)
-    var editingProduct by mutableStateOf<ProductDto?>(null)
-    var newProductOpen by mutableStateOf(false)
+    var tab by rememberMutableStateOf(MerchantTab.DASHBOARD)
+    var categories by rememberMutableStateOf<List<CategoryDto>>(emptyList())
+    var products by rememberMutableStateOf<List<ProductDto>>(emptyList())
+    var orders by rememberMutableStateOf<List<OrderDto>>(emptyList())
+    var stats by rememberMutableStateOf<StatisticsDto?>(null)
+    var storeConfig by rememberMutableStateOf<StoreConfigDto?>(null)
+    var range by rememberMutableStateOf("TODAY")
+    var loading by rememberMutableStateOf(true)
+    var error by rememberMutableStateOf<String?>(null)
+    var selectedOrder by rememberMutableStateOf<OrderDto?>(null)
+    var editingProduct by rememberMutableStateOf<ProductDto?>(null)
+    var newProductOpen by rememberMutableStateOf(false)
     val knownPendingIds = remember { mutableStateListOf<String>() }
 
     suspend fun loadAll(showLoading: Boolean = true) {
@@ -571,6 +572,7 @@ private fun MerchantShell(
                     onRange = { range = it },
                     onOrder = { selectedOrder = it },
                     onGoOrders = { tab = MerchantTab.ORDERS },
+                    onGoProducts = { tab = MerchantTab.PRODUCTS },
                 )
                 tab == MerchantTab.PRODUCTS -> ProductManagementScreen(
                     categories = categories,
@@ -648,6 +650,7 @@ private fun DashboardScreen(
     onRange: (String) -> Unit,
     onOrder: (OrderDto) -> Unit,
     onGoOrders: () -> Unit,
+    onGoProducts: () -> Unit,
 ) {
     val pendingAccept = orders.filter { it.status == OrderStatus.PENDING_ACCEPT }
     val paymentReminders = orders.filter { it.status == OrderStatus.PENDING_CONFIRM && it.paymentReminderDue }
@@ -720,7 +723,7 @@ private fun DashboardScreen(
                     value = soldOut.sumOf { p -> p.skus.count { it.stock == 0 } }.toString(),
                     color = Color(0xFF8C6634),
                     modifier = Modifier.weight(1f),
-                    onClick = onGoOrders,
+                    onClick = onGoProducts,
                 )
             }
         }
@@ -740,6 +743,7 @@ private fun DashboardScreen(
                     title = "有商品售罄",
                     body = soldOut.take(3).joinToString("、") { it.name },
                     alert = false,
+                    onClick = onGoProducts,
                 )
             }
         }

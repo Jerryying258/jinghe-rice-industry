@@ -57,6 +57,13 @@ class MerchantRepository(private val session: SessionStore) {
         CategoryDto.serializer(),
     )
 
+    suspend fun updateCategory(id: String, name: String): CategoryDto = api.put(
+        "/api/merchant/categories/$id",
+        CategoryUpsertRequest(name, 0),
+        CategoryUpsertRequest.serializer(),
+        CategoryDto.serializer(),
+    )
+
     suspend fun deleteCategory(id: String): ActionResponse =
         api.delete("/api/merchant/categories/$id", ActionResponse.serializer())
 

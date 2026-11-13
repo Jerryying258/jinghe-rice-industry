@@ -77,6 +77,7 @@ import com.jinghe.rice.common.ui.JingheButton
 import com.jinghe.rice.common.ui.JingheColors
 import com.jinghe.rice.common.ui.PriceText
 import com.jinghe.rice.common.ui.SectionTitle
+import com.jinghe.rice.common.ui.rememberMutableStateOf
 import com.jinghe.rice.merchant.data.MerchantRepository
 import com.jinghe.rice.shared.model.CategoryDto
 import com.jinghe.rice.shared.model.ListingState
@@ -99,12 +100,12 @@ fun ProductManagementScreen(
     snackbar: SnackbarHostState,
 ) {
     val scope = rememberCoroutineScope()
-    var categoryId by mutableStateOf<String?>(null)
-    var selected by mutableStateOf<Set<String>>(emptySet())
-    var categoryDialog by mutableStateOf(false)
-    var offShelfProduct by mutableStateOf<ProductDto?>(null)
-    var offShelfReason by mutableStateOf("")
-    var archiveProduct by mutableStateOf<ProductDto?>(null)
+    var categoryId by rememberMutableStateOf<String?>(null)
+    var selected by rememberMutableStateOf<Set<String>>(emptySet())
+    var categoryDialog by rememberMutableStateOf(false)
+    var offShelfProduct by rememberMutableStateOf<ProductDto?>(null)
+    var offShelfReason by rememberMutableStateOf("")
+    var archiveProduct by rememberMutableStateOf<ProductDto?>(null)
     val visible = products.filter { categoryId == null || it.categoryId == categoryId }
 
     Column(Modifier.fillMaxSize()) {
@@ -354,7 +355,9 @@ private fun CategoryManagementDialog(
     onChanged: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var newName by mutableStateOf("")
+    var newName by rememberMutableStateOf("")
+    var editing by rememberMutableStateOf<CategoryDto?>(null)
+    var editName by rememberMutableStateOf("")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("一级分类") },
@@ -363,6 +366,12 @@ private fun CategoryManagementDialog(
                 categories.forEach { category ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(category.name, Modifier.weight(1f))
+                        TextButton(
+                            onClick = {
+                                editing = category
+                                editName = category.name
+                            },
+                        ) { Text("修改") }
                         IconButton(
                             onClick = {
                                 scope.launch {
@@ -377,6 +386,15 @@ private fun CategoryManagementDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                editing?.let { category ->
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("修改 ${category.name}") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
@@ -388,18 +406,23 @@ private fun CategoryManagementDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = newName.isNotBlank(),
+                enabled = if (editing == null) newName.isNotBlank() else editName.isNotBlank(),
                 onClick = {
                     scope.launch {
-                        runCatching { repository.createCategory(newName.trim()) }
+                        val current = editing
+                        runCatching {
+                            if (current == null) repository.createCategory(newName.trim())
+                            else repository.updateCategory(current.id, editName.trim())
+                        }
                             .onSuccess {
                                 newName = ""
+                                editing = null
                                 onChanged()
-                                snackbar.showSnackbar("分类已新增")
+                                snackbar.showSnackbar(if (current == null) "分类已新增" else "分类已修改")
                             }.onFailure { snackbar.showSnackbar(it.merchantMessage()) }
                     }
                 },
-            ) { Text("新增") }
+            ) { Text(if (editing == null) "新增" else "保存修改") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
     )
@@ -418,15 +441,15 @@ fun ProductEditor(
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val session = remember { SessionStore(appContext, "jinghe_merchant_session") }
-    var name by mutableStateOf(product?.name.orEmpty())
-    var description by mutableStateOf(product?.description.orEmpty())
-    var origin by mutableStateOf(product?.origin.orEmpty())
-    var shelfLife by mutableStateOf(product?.shelfLife.orEmpty())
-    var storage by mutableStateOf(product?.storage.orEmpty())
-    var categoryId by mutableStateOf(product?.categoryId)
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var images by mutableStateOf(product?.images.orEmpty())
+    var name by rememberMutableStateOf(product?.name.orEmpty())
+    var description by rememberMutableStateOf(product?.description.orEmpty())
+    var origin by rememberMutableStateOf(product?.origin.orEmpty())
+    var shelfLife by rememberMutableStateOf(product?.shelfLife.orEmpty())
+    var storage by rememberMutableStateOf(product?.storage.orEmpty())
+    var categoryId by rememberMutableStateOf(product?.categoryId)
+    var busy by rememberMutableStateOf(false)
+    var error by rememberMutableStateOf<String?>(null)
+    var images by rememberMutableStateOf(product?.images.orEmpty())
     val skuDrafts = remember {
         mutableStateListOf<SkuDraft>().apply {
             if (product == null) add(SkuDraft())
