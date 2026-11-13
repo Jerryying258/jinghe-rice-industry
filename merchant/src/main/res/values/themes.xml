@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.JingheMerchant" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/merchant_green</item>
+        <item name="android:navigationBarColor">@color/merchant_green</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

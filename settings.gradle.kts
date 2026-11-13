@@ -15,4 +15,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Jinghe Rice Industry"
 include(":app")
- 
+include(":android-common")
+include(":merchant")
+include(":shared")
+include(":server")
