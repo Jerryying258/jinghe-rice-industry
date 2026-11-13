@@ -9,9 +9,11 @@ import com.jinghe.rice.shared.model.AuthResponse
 import com.jinghe.rice.shared.model.CancelByCustomerRequest
 import com.jinghe.rice.shared.model.CancelDecisionRequest
 import com.jinghe.rice.shared.model.CartLineRequest
+import com.jinghe.rice.shared.model.ChangePasswordRequest
 import com.jinghe.rice.shared.model.CreateOrderRequest
-import com.jinghe.rice.shared.model.MerchantSetupRequest
 import com.jinghe.rice.shared.model.ListingChangeRequest
+import com.jinghe.rice.shared.model.MerchantLoginRequest
+import com.jinghe.rice.shared.model.MerchantSetupRequest
 import com.jinghe.rice.shared.model.OrderDto
 import com.jinghe.rice.shared.model.OrderStatus
 import com.jinghe.rice.shared.model.ProductDto
@@ -19,6 +21,7 @@ import com.jinghe.rice.shared.model.ProductUpsertRequest
 import com.jinghe.rice.shared.model.RefundRequest
 import com.jinghe.rice.shared.model.SkuUpsertRequest
 import com.jinghe.rice.shared.model.StatisticsDto
+import com.jinghe.rice.shared.model.StoreConfigUpdateRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -447,6 +450,81 @@ class ApiFlowTest {
             header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
         }
         assertEquals(HttpStatusCode.Unauthorized, merchantOnCustomer.status)
+    }
+
+    @Test
+    fun `merchant password change keeps current session and rotates login credential`() =
+        withTestServer { client, _ ->
+            val merchant = createMerchant(client)
+            val wrong = client.post("/api/merchant/password") {
+                header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        ChangePasswordRequest.serializer(),
+                        ChangePasswordRequest("WrongPass88", "NewStrong88"),
+                    ),
+                )
+            }
+            assertEquals(HttpStatusCode.BadRequest, wrong.status)
+            val changed = client.post("/api/merchant/password") {
+                header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        ChangePasswordRequest.serializer(),
+                        ChangePasswordRequest("StrongPass88", "NewStrong88"),
+                    ),
+                )
+            }
+            assertEquals(HttpStatusCode.OK, changed.status)
+            assertEquals(
+                HttpStatusCode.OK,
+                client.get("/api/merchant/products") {
+                    header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+                }.status,
+            )
+            suspend fun login(password: String): HttpStatusCode =
+                client.post("/api/auth/merchant") {
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        json.encodeToString(
+                            MerchantLoginRequest.serializer(),
+                            MerchantLoginRequest("boss", password),
+                        ),
+                    )
+                }.status
+            assertEquals(HttpStatusCode.Unauthorized, login("StrongPass88"))
+            assertEquals(HttpStatusCode.OK, login("NewStrong88"))
+        }
+
+    @Test
+    fun `store config changes apply only to new orders`() = withTestServer { client, _ ->
+        val merchant = createMerchant(client)
+        val customer = loginCustomer(client)
+        val product = products(client, customer).first { it.skus.size >= 2 }
+        val request = orderRequest(product.skus[0].id to 1, product.skus[1].id to 1)
+        val first = createOrder(client, customer, request)
+        assertEquals(500, first.deliveryFeeCents)
+
+        val updated = client.put("/api/merchant/store-config") {
+            header(HttpHeaders.Authorization, "Bearer ${merchant.token}")
+            contentType(ContentType.Application.Json)
+            setBody(
+                json.encodeToString(
+                    StoreConfigUpdateRequest.serializer(),
+                    StoreConfigUpdateRequest(5_000, 900),
+                ),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, updated.status)
+        val second = createOrder(
+            client,
+            customer,
+            request.copy(clientOrderId = "test-${System.nanoTime()}"),
+        )
+        assertEquals(500, first.deliveryFeeCents)
+        assertEquals(900, second.deliveryFeeCents)
     }
 
     @Test
