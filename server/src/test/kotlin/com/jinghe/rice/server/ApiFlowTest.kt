@@ -263,6 +263,15 @@ class ApiFlowTest {
         }
 
     @Test
+    fun `malformed json returns a client error`() = withTestServer { client, _ ->
+        val response = client.post("/api/auth/customer") {
+            contentType(ContentType.Application.Json)
+            setBody("{")
+        }
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
     fun `scheduled rules cancel stale orders and mark payment abnormal`() =
         withTestServer { client, database ->
             val merchant = createMerchant(client)

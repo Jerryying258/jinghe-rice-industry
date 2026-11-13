@@ -10,8 +10,10 @@ import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.callloging.CallLogging
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +83,18 @@ fun Application.module(
             call.respond(
                 HttpStatusCode.BadRequest,
                 ApiError("INVALID_JSON", error.message ?: "请求数据格式错误"),
+            )
+        }
+        exception<ContentTransformationException> { call, error ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ApiError("INVALID_JSON", error.message ?: "请求数据格式错误"),
+            )
+        }
+        exception<BadRequestException> { call, error ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ApiError("BAD_REQUEST", error.message ?: "请求数据格式错误"),
             )
         }
         exception<Throwable> { call, error ->

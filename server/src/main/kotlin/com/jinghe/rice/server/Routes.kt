@@ -274,7 +274,11 @@ fun Application.configureRoutes(
                 }
                 get("/orders") {
                     call.requireRole(database, UserRole.MERCHANT)
-                    val status = call.request.queryParameters["status"]?.let(OrderStatus::valueOf)
+                    val status = call.request.queryParameters["status"]?.let { raw ->
+                        runCatching { OrderStatus.valueOf(raw) }.getOrElse {
+                            throw BusinessException("INVALID_STATUS", "未知订单状态：$raw")
+                        }
+                    }
                     val abnormal = call.request.queryParameters["abnormal"]?.toBooleanStrictOrNull() ?: false
                     call.respond(orders.merchantOrders(status, abnormal))
                 }
