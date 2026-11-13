@@ -52,12 +52,17 @@ class ApiFlowTest {
         val lineOne = product.skus[0]
         val lineTwo = product.skus.getOrElse(1) { product.skus[0] }
         val quantityTwo = if (lineOne.id == lineTwo.id) 1 else 1
+        val stockBefore = products(client, merchant)
+            .first { it.id == product.id }.skus.associate { it.id to it.stock }
         val request = orderRequest(
             lineOne.id to 1,
             lineTwo.id to quantityTwo,
         )
         val created = createOrder(client, customer, request)
         assertEquals(OrderStatus.PENDING_ACCEPT, created.status)
+        val stockAfterSubmit = products(client, merchant)
+            .first { it.id == product.id }.skus.associate { it.id to it.stock }
+        assertEquals(stockBefore, stockAfterSubmit)
 
         val accepted = postOrder(
             client,
@@ -65,6 +70,10 @@ class ApiFlowTest {
             merchant.token,
         )
         assertEquals(OrderStatus.PENDING_PAYMENT, accepted.status)
+        val stockAfterAccept = products(client, merchant)
+            .first { it.id == product.id }.skus.associate { it.id to it.stock }
+        assertEquals(stockBefore.getValue(lineOne.id) - 1, stockAfterAccept.getValue(lineOne.id))
+        assertEquals(stockBefore.getValue(lineTwo.id) - quantityTwo, stockAfterAccept.getValue(lineTwo.id))
 
         val declared = postOrder(
             client,
@@ -90,6 +99,9 @@ class ApiFlowTest {
         assertEquals(OrderStatus.COMPLETED, refunded.status)
         assertTrue(refunded.refunded)
         assertEquals(100, refunded.refund?.amountCents)
+        val stockAfterRefund = products(client, merchant)
+            .first { it.id == product.id }.skus.associate { it.id to it.stock }
+        assertEquals(stockAfterAccept, stockAfterRefund)
 
         val stats = json.decodeFromString(
             StatisticsDto.serializer(),
@@ -156,6 +168,50 @@ class ApiFlowTest {
             .first { it.id == product.id }.skus.first { it.id == firstSku.id }.stock
         assertEquals(before, stockAfterRelease)
     }
+
+    @Test
+    fun `pre-accept cancellation leaves stock and merchant cancellation restores it`() =
+        withTestServer { client, _ ->
+            val merchant = createMerchant(client)
+            val customer = loginCustomer(client)
+            val product = products(client, customer).first { it.skus.size >= 2 }
+            val firstSku = product.skus[0]
+            val secondSku = product.skus[1]
+            val before = firstSku.stock
+
+            val directCancel = createOrder(
+                client,
+                customer,
+                orderRequest(firstSku.id to 1, secondSku.id to 1),
+            )
+            client.post("/api/customer/orders/${directCancel.id}/cancel") {
+                header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        CancelByCustomerRequest.serializer(),
+                        CancelByCustomerRequest("提交错了"),
+                    ),
+                )
+            }
+            val afterDirectCancel = products(client, merchant)
+                .first { it.id == product.id }.skus.first { it.id == firstSku.id }.stock
+            assertEquals(before, afterDirectCancel)
+
+            val merchantCancel = createOrder(
+                client,
+                customer,
+                orderRequest(firstSku.id to 1, secondSku.id to 1),
+            )
+            postOrder(client, "/api/merchant/orders/${merchantCancel.id}/accept", merchant.token)
+            val afterAccept = products(client, merchant)
+                .first { it.id == product.id }.skus.first { it.id == firstSku.id }.stock
+            assertEquals(before - 1, afterAccept)
+            postOrder(client, "/api/merchant/orders/${merchantCancel.id}/cancel", merchant.token)
+            val afterMerchantCancel = products(client, merchant)
+                .first { it.id == product.id }.skus.first { it.id == firstSku.id }.stock
+            assertEquals(before, afterMerchantCancel)
+        }
 
     @Test
     fun `accept rolls back every inventory line when one sku is insufficient`() =

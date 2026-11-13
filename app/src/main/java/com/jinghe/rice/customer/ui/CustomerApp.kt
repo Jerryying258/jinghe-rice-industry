@@ -1497,19 +1497,24 @@ private fun OrderDetailDialog(
                 OutlinedTextField(
                     value = cancelReason,
                     onValueChange = { cancelReason = it },
-                    label = { Text("取消原因") },
+                    label = {
+                        Text(
+                            if (order.status == OrderStatus.PENDING_ACCEPT) "取消原因（选填）"
+                            else "取消原因（必填）",
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = cancelReason.isNotBlank(),
+                    enabled = order.status == OrderStatus.PENDING_ACCEPT || cancelReason.isNotBlank(),
                     onClick = {
                         scope.launch {
                             cancelOpen = false
                             runCatching {
                                 if (order.status == OrderStatus.PENDING_ACCEPT) {
-                                    repository.cancel(order.id, cancelReason)
+                                    repository.cancel(order.id, cancelReason.ifBlank { "客户主动取消" })
                                 } else {
                                     repository.requestCancel(order.id, cancelReason)
                                 }

@@ -31,13 +31,14 @@ class ImageStorage(private val config: AppConfig) {
         if (bytes.size > 2 * 1024 * 1024) {
             throw BusinessException("IMAGE_TOO_LARGE", "收款码图片不能超过 2 MB")
         }
-        if (ImageIO.read(bytes.inputStream()) == null) {
-            throw BusinessException("INVALID_IMAGE", "无法读取收款码图片")
-        }
-        val relative = "payment/qr-${UUID.randomUUID()}.jpg"
+        val image = ImageIO.read(bytes.inputStream())
+            ?: throw BusinessException("INVALID_IMAGE", "无法读取收款码图片")
+        val relative = "payment/qr-${UUID.randomUUID()}.png"
         val target = config.imageDir.resolve(relative)
         Files.createDirectories(target.parent)
-        Files.write(target, bytes)
+        if (!ImageIO.write(image, "png", target.toFile())) {
+            throw BusinessException("INVALID_IMAGE", "收款码无法转换")
+        }
         return relative
     }
 

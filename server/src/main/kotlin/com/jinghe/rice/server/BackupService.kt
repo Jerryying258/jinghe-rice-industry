@@ -38,7 +38,7 @@ class BackupService(
                         paths.filter(Files::isRegularFile).forEach { file ->
                             val relative = config.imageDir.relativize(file).toString().replace('\\', '/')
                             val entryName = when {
-                                relative.startsWith("payment/") -> "payment/$relative"
+                                relative.startsWith("payment/") -> relative
                                 else -> "images/$relative"
                             }
                             zip.putNextEntry(ZipEntry(entryName))

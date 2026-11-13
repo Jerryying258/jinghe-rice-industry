@@ -26,7 +26,7 @@
 
 ```text
 shared 状态机测试：3/3 通过
-server 接口、事务、幂等、注销、统计与目录规则测试：10/10 通过
+server 接口、事务、库存、备份、图片、统计与目录规则测试：13/13 通过
 Android Lint：app、merchant、android-common 全部通过
 APK：app-debug.apk 与 merchant-debug.apk 构建成功
 客户端：com.jinghe.rice.customer，minSdk 26，仅 INTERNET/VIBRATE
