@@ -30,6 +30,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveMultipart
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondFile
 import io.ktor.server.routing.delete
@@ -42,6 +43,7 @@ import io.ktor.server.routing.routing
 import io.ktor.utils.io.core.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 fun Application.configureRoutes(
     database: Database,
@@ -286,7 +288,10 @@ fun Application.configureRoutes(
                 }
                 post("/orders/{id}/reject") {
                     call.requireRole(database, UserRole.MERCHANT)
-                    val reason = call.receive<CancelByCustomerRequest>().reason
+                    val rawBody = call.receiveText()
+                    val reason = rawBody.takeIf { it.isNotBlank() }
+                        ?.let { Json.decodeFromString(CancelByCustomerRequest.serializer(), it).reason }
+                        .orEmpty()
                     call.respond(orders.reject(call.pathId(), reason))
                 }
                 post("/orders/{id}/cancel") {

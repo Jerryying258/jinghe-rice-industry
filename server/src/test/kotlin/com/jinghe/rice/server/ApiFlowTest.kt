@@ -1,4 +1,7 @@
-@file:OptIn(kotlin.io.path.ExperimentalPathApi::class)
+@file:OptIn(
+    kotlin.io.path.ExperimentalPathApi::class,
+    kotlinx.serialization.ExperimentalSerializationApi::class,
+)
 
 package com.jinghe.rice.server
 
@@ -14,6 +17,7 @@ import com.jinghe.rice.shared.model.ProductDto
 import com.jinghe.rice.shared.model.RefundRequest
 import com.jinghe.rice.shared.model.StatisticsDto
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -41,7 +45,7 @@ class ApiFlowTest {
     }
 
     @Test
-    fun `complete payment refund and statistics flow`() = withTestServer { client, database ->
+    fun `complete payment refund and statistics flow`() = withTestServer { client, _ ->
         val merchant = createMerchant(client)
         val customer = loginCustomer(client)
         val product = products(client, customer).first { it.skus.size >= 2 }
@@ -104,7 +108,7 @@ class ApiFlowTest {
     }
 
     @Test
-    fun `cancel request approval releases inventory`() = withTestServer { client, database ->
+    fun `cancel request approval releases inventory`() = withTestServer { client, _ ->
         val merchant = createMerchant(client)
         val customer = loginCustomer(client)
         val product = products(client, customer).first { it.skus.size >= 2 }
@@ -185,6 +189,77 @@ class ApiFlowTest {
                 client.getText("/api/merchant/orders/${order.id}", merchant.token),
             )
             assertEquals(OrderStatus.PENDING_ACCEPT, unchanged.status)
+        }
+
+    @Test
+    fun `client order id is idempotent`() = withTestServer { client, _ ->
+        val merchant = createMerchant(client)
+        val customer = loginCustomer(client)
+        val product = products(client, customer).first { it.skus.size >= 2 }
+        val request = orderRequest(
+            product.skus[0].id to 1,
+            product.skus[1].id to 1,
+        )
+        val first = createOrder(client, customer, request)
+        val secondResponse = client.post("/api/customer/orders") {
+            header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(CreateOrderRequest.serializer(), request))
+        }
+        assertEquals(HttpStatusCode.Created, secondResponse.status)
+        val second = json.decodeFromString(OrderDto.serializer(), secondResponse.bodyAsText())
+        assertEquals(first.id, second.id)
+        val listed = json.decodeFromString(
+            ListSerializer(OrderDto.serializer()),
+            client.getText("/api/customer/orders", customer.token),
+        )
+        assertEquals(1, listed.size)
+        postOrder(client, "/api/merchant/orders/${first.id}/reject", merchant.token)
+    }
+
+    @Test
+    fun `account deletion is blocked by unfinished order and anonymizes completed history`() =
+        withTestServer { client, database ->
+            createMerchant(client)
+            val customer = loginCustomer(client)
+            val product = products(client, customer).first { it.skus.size >= 2 }
+            val order = createOrder(
+                client,
+                customer,
+                orderRequest(product.skus[0].id to 1, product.skus[1].id to 1),
+            )
+            val blocked = client.delete("/api/customer/account") {
+                header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+            }
+            assertEquals(HttpStatusCode.BadRequest, blocked.status)
+
+            client.post("/api/customer/orders/${order.id}/cancel") {
+                header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    json.encodeToString(
+                        CancelByCustomerRequest.serializer(),
+                        CancelByCustomerRequest("不再需要"),
+                    ),
+                )
+            }
+            val deleted = client.delete("/api/customer/account") {
+                header(HttpHeaders.Authorization, "Bearer ${customer.token}")
+            }
+            assertEquals(HttpStatusCode.OK, deleted.status)
+            database.connection().use { connection ->
+                connection.prepareStatement(
+                    "SELECT customer_name_snapshot, phone, address FROM orders WHERE id = ?",
+                ).use {
+                    it.setString(1, order.id)
+                    it.executeQuery().use { rs ->
+                        assertTrue(rs.next())
+                        assertEquals("已注销用户", rs.getString(1))
+                        assertEquals("已匿名", rs.getString(2))
+                        assertEquals("已匿名", rs.getString(3))
+                    }
+                }
+            }
         }
 
     @Test
