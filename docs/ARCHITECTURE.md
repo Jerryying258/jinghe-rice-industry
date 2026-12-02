@@ -41,7 +41,7 @@ Android 应用页面进入前台时立即刷新，可见期间每 60 秒拉取�
 ## 5. 本地运行
 
 ```powershell
-$env:JAVA_HOME='E:\IntelliJ IDEA\IntelliJ IDEA 2024.1.2\jbr'
+# 先确保 JAVA_HOME 指向完整的 JDK 17
 .\gradlew.bat :server:run
 .\gradlew.bat :app:installDebug
 .\gradlew.bat :merchant:installDebug
